@@ -41,35 +41,35 @@ Don't add scaling machinery until real numbers call for it.
 - **Room** owns one game. It takes actions one at a time through a promise queue (one writer, so no race conditions), runs the reducer, saves a snapshot, sends each player their view, and sends one-off events.
 - **game-core** holds the rules. See [game-rules.md](game-rules.md).
 
-### Room, roughly
+### Room and RoomManager (`apps/server/src/rooms`)
+
+The transport only needs this surface:
 
 ```ts
-class Room {
-  private state: GameState;
-  private sockets = new Map<PlayerId, WebSocket>();
-  private queue = Promise.resolve();
-
-  dispatch(playerId: PlayerId, action: Action, reqId?: string) {
-    this.queue = this.queue.then(async () => {
-      const result = apply(this.state, { ...action, by: byPlayer(playerId) });
-      if (!result.ok) return this.send(playerId, { t: 'error', id: reqId, code: result.error });
-      this.state = result.state;
-      void this.store.saveSnapshot(this.code, this.state); // async; must never hold up the game
-      if (reqId) this.send(playerId, { t: 'ack', id: reqId });
-      this.broadcastState(); // viewFor(state, pid) for each player
-      for (const e of result.events) this.broadcast({ t: 'event', event: e });
-    });
-  }
-
-  attach(playerId: PlayerId, ws: WebSocket) {
-    this.sockets.get(playerId)?.close(4000, 'replaced'); // the same player opened a second tab
-    this.sockets.set(playerId, ws);
-    this.dispatch(playerId, { type: 'playerConnected' });
-  }
-}
+manager.create({ nickname, locale }); // → { code, playerId, playerToken }   (POST /api/rooms)
+manager.join(code, nickname); // → { ok, playerId, playerToken } | { ok: false, error }
+manager.info(code); // → RoomInfoResponse                   (GET /api/rooms/:code)
+manager.get(code)?.connect(token, socket); // → Connection | null                  (/ws)
+connection.receive(raw); // every socket message, unparsed
+connection.disconnect(); // the socket's close event
+manager.restore() / start() / shutdown(); // server start and SIGTERM
+manager.closeRoom(code); // admin
 ```
 
-The Room is also where things from outside the rules come in: the **card pool** (from the card catalog) and the **random seed** (`crypto.randomInt`) are passed into `startGame`.
+- **Everything goes through the room's queue:** `join`, `connect`, `receive`, `disconnect` and `close` each run one at a time, so the room has one writer.
+  A task that throws is logged and the queue carries on; a client action that throws gets `INTERNAL`.
+- **The room owns a socket once it is handed over.** `connect` closes it itself with 4001 (bad token) or 4005 (room closed) and returns `null`.
+  A second connection of the same player closes the older one with 4000; messages and the close event of a replaced socket are ignored.
+  Kicked and departed players' sockets are closed with 4003 and 4004, and their tokens stop working.
+- **After each change:** the sender gets `ack`, every connected player gets `state` (their own `viewFor` and the new `version`), then everyone gets the `event`s. Errors go only to the sender, and the version stays the same.
+- **Outside inputs** come through `RoomContext` (`ports.ts`): the `CardSource` builds the pool for `startGame` from the room's settings, `newSeed` uses `crypto.randomInt`, and `now` drives idle cleanup. Tests pass fakes.
+- **Snapshots** go to a `SnapshotStore` after every change and when a room is created. A `SnapshotWriter` per room writes one snapshot at a time and skips to the newest, so an older snapshot never overwrites a newer one and a slow database never holds up the game. A failed save is logged.
+  `MemorySnapshotStore` stands in until Postgres is wired up.
+- **Restore** (server start) loads every snapshot and marks all players offline, bumping `version`, so reconnecting clients get a newer snapshot.
+- **Idle cleanup:** every minute, rooms with nobody connected for 30 minutes, or with no players left at all, are closed (sockets 4005, snapshot deleted).
+  Saving the finished game to history comes with the database.
+- **Shutdown** stops the sweep and waits for every room's last snapshot. It does not close the rooms: the next pod restores them, and the clients' sockets close with a normal code, so they reconnect.
+- **Player tokens** are 24 random bytes (base64url). Rooms keep only their SHA-256 hashes, so a leaked snapshot can't be used to take over a player.
 
 ## Cards in memory
 
