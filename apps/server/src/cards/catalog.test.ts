@@ -3,7 +3,7 @@ import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../db/client';
 import { runMigrations } from '../db/migrate';
-import { cardLocales, cards, packs } from '../db/schema';
+import { cardLocales, cards, packLocales, packs } from '../db/schema';
 import { CardCatalog, type CatalogLogger } from './catalog';
 
 const databaseUrl =
@@ -23,12 +23,16 @@ class RecordingLogger implements CatalogLogger {
 const packIds: number[] = [];
 let safePack = '';
 let nsfwPack = '';
+let emptyPack = '';
 const cardIds: Record<string, number> = {};
 
-async function insertPack(nsfw: boolean): Promise<string> {
+async function insertPack(
+  nsfw: boolean,
+  values: Partial<typeof packs.$inferInsert> = {},
+): Promise<string> {
   const [pack] = await db
     .insert(packs)
-    .values({ slug: `test-catalog-${randomUUID()}`, name: 'Тестово тесте', nsfw })
+    .values({ slug: `test-catalog-${randomUUID()}`, name: 'Тестово тесте', nsfw, ...values })
     .returning({ id: packs.id });
   if (!pack) throw new Error('No pack inserted');
   packIds.push(pack.id);
@@ -55,8 +59,12 @@ const id = (name: string) => String(cardIds[name]);
 
 beforeAll(async () => {
   await runMigrations(db);
-  safePack = await insertPack(false);
-  nsfwPack = await insertPack(true);
+  safePack = await insertPack(false, { description: 'Описание', sortOrder: 2 });
+  nsfwPack = await insertPack(true, { name: 'Мръсно тесте', sortOrder: 1 });
+  emptyPack = await insertPack(false);
+  await db
+    .insert(packLocales)
+    .values({ packId: Number(safePack), locale: 'en', name: 'Test pack', description: null });
   await insertCard(
     'prompt',
     { packId: safePack, type: 'prompt', pick: 1, text: 'Всяка приказка започва с ___.' },
@@ -72,6 +80,12 @@ beforeAll(async () => {
   await insertCard('retired', { packId: safePack, type: 'response', text: 'Стара', active: false });
   await insertCard('badBlanks', { packId: safePack, type: 'prompt', pick: 2, text: 'Само ___.' });
   await insertCard('inNsfwPack', { packId: nsfwPack, type: 'response', text: 'Пиян чичо' });
+  await insertCard('retiredOnly', {
+    packId: emptyPack,
+    type: 'response',
+    text: 'Пенсионер',
+    active: false,
+  });
 });
 
 afterAll(async () => {
@@ -142,5 +156,50 @@ describe('CardCatalog', () => {
 
     const pool = catalog.poolFor({ locale: 'bg', packIds: [safePack], nsfw: false });
     expect(pool.responses.map((card) => card.id)).toContain(id('added'));
+  });
+});
+
+describe('CardCatalog.packsFor', () => {
+  const testPacks = (catalog: CardCatalog, locale: 'bg' | 'en') =>
+    catalog.packsFor(locale).filter((pack) => packIds.includes(Number(pack.id)));
+
+  it('counts the dealable cards of each pack, sorted by sort order', async () => {
+    const catalog = await CardCatalog.load(db, new RecordingLogger());
+    const safePool = catalog.poolFor({ locale: 'bg', packIds: [safePack], nsfw: true });
+
+    expect(testPacks(catalog, 'bg')).toEqual([
+      {
+        id: nsfwPack,
+        slug: expect.any(String),
+        name: 'Мръсно тесте',
+        description: null,
+        nsfw: true,
+        promptCount: 0,
+        responseCount: 1,
+      },
+      {
+        id: safePack,
+        slug: expect.any(String),
+        name: 'Тестово тесте',
+        description: 'Описание',
+        nsfw: false,
+        promptCount: safePool.prompts.length,
+        responseCount: safePool.responses.length,
+      },
+    ]);
+  });
+
+  it('counts only translated cards and uses the translated name, falling back to Bulgarian', async () => {
+    const catalog = await CardCatalog.load(db, new RecordingLogger());
+
+    expect(testPacks(catalog, 'en')).toEqual([
+      expect.objectContaining({
+        id: safePack,
+        name: 'Test pack',
+        description: 'Описание',
+        promptCount: 1,
+        responseCount: 1,
+      }),
+    ]);
   });
 });

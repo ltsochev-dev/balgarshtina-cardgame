@@ -13,6 +13,7 @@ import { runMigrations } from './db/migrate';
 import { PostgresSnapshotStore } from './db/postgres-snapshot-store';
 import type { Env } from './env';
 import { registerErrorHandler } from './http/errors';
+import { packRoutes } from './http/packs';
 import { roomRoutes } from './http/rooms';
 import { RoomManager } from './rooms';
 import { registerGateway } from './ws/gateway';
@@ -86,6 +87,7 @@ export async function buildApp(env: Env) {
     ok: true as const,
   }));
   await app.register(roomRoutes, { prefix: '/api', manager });
+  await app.register(packRoutes, { prefix: '/api', packs: cardCatalog });
   registerGateway(app, { manager, heartbeat });
 
   return app;

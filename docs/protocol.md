@@ -26,7 +26,10 @@ error body                   { code: ErrorCode, message? }
 
 - `POST /api/rooms` answers 201, `/join` 200. Errors use the error body with these statuses: `BAD_REQUEST` 400 (invalid body, path or JSON), `ROOM_NOT_FOUND` 404, every game code (`ROOM_FULL`, `NICKNAME_TAKEN`, …) 409, `RATE_LIMITED` 429, `INTERNAL` 500. `httpStatusFor` in `apps/server/src/http/errors.ts` holds the mapping.
 - `GET /api/rooms/:code` always answers 200 for a well-formed code; a malformed one (`AB1`) is a 400. `maxPlayers` lets the invite page say the room is full; `locale` shows the room's language. Joining mid-game is allowed, so `phase` is only information.
-- `GET /api/packs`: `locale` defaults to `bg`. `name` and `description` are in the requested locale, and the counts are active cards that have text in that locale. Pack `id` is a string because `Settings.packIds` is `string[]`.
+- `GET /api/packs`: `locale` defaults to `bg`. The counts are the cards that can be dealt in that locale: active, with text in that locale, and valid (a prompt whose blanks don't match `pick` is not counted). NSFW cards are counted too.
+  A pack with no such cards is left out, so the English list is empty until cards are translated. `name` and `description` come from `pack_locales` and fall back to Bulgarian when missing there (unlike card text, which never does).
+  Packs are ordered by `sort_order`, then `id`. Pack `id` is a string because `Settings.packIds` is `string[]`.
+  The list is built in memory by `CardCatalog` along with the card pools, so it changes only when the catalog reloads.
 - `@fastify/rate-limit` applies to `POST /rooms` (10 a minute per IP) and `/join` (30 a minute per IP). Behind Traefik, `TRUST_PROXY=true` makes the limit see the client's IP instead of the proxy's.
 
 ## WebSocket: everything inside a room

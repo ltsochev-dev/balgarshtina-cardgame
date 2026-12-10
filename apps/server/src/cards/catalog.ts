@@ -2,6 +2,7 @@ import {
   type CardPool,
   type Locale,
   localeSchema,
+  type PackSummary,
   type PromptCard,
   promptCardSchema,
   type ResponseCard,
@@ -10,7 +11,7 @@ import {
 import { asc, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Database } from '../db/client';
-import { cards } from '../db/schema';
+import { cards, packs } from '../db/schema';
 import type { CardSource, PoolFilter } from '../rooms';
 
 /** `cards.text` is Bulgarian; every other locale comes from `card_locales`. */
@@ -33,6 +34,7 @@ interface LocaleCards {
 }
 
 type CardRow = Awaited<ReturnType<typeof loadActiveCards>>[number];
+type PackRow = Awaited<ReturnType<typeof loadPacks>>[number];
 
 function loadActiveCards(db: Database) {
   return db.query.cards.findMany({
@@ -42,6 +44,55 @@ function loadActiveCards(db: Database) {
       pack: { columns: { nsfw: true } },
       locales: { columns: { locale: true, text: true } },
     },
+  });
+}
+
+function loadPacks(db: Database) {
+  return db.query.packs.findMany({
+    orderBy: [asc(packs.sortOrder), asc(packs.id)],
+    with: { locales: { columns: { locale: true, name: true, description: true } } },
+  });
+}
+
+/**
+ * A pack's name and description fall back to Bulgarian, unlike card text: the pack is only listed
+ * when it has cards in the locale, and a missing translated name should not hide those cards.
+ */
+function summarizePacks(
+  packRows: PackRow[],
+  locale: Locale,
+  localeCards: LocaleCards,
+): PackSummary[] {
+  const counts = new Map<string, { promptCount: number; responseCount: number }>();
+  const countFor = (packId: string) => {
+    let count = counts.get(packId);
+    if (!count) {
+      count = { promptCount: 0, responseCount: 0 };
+      counts.set(packId, count);
+    }
+    return count;
+  };
+  for (const entry of localeCards.prompts) countFor(entry.packId).promptCount++;
+  for (const entry of localeCards.responses) countFor(entry.packId).responseCount++;
+
+  return packRows.flatMap((pack) => {
+    const id = String(pack.id);
+    const count = counts.get(id);
+    if (!count) return [];
+    const translation =
+      locale === CARD_TEXT_LOCALE
+        ? undefined
+        : pack.locales.find((candidate) => candidate.locale === locale);
+    return [
+      {
+        id,
+        slug: pack.slug,
+        name: translation?.name ?? pack.name,
+        description: translation?.description ?? pack.description,
+        nsfw: pack.nsfw,
+        ...count,
+      },
+    ];
   });
 }
 
@@ -81,6 +132,7 @@ function indexLocale(rows: CardRow[], locale: Locale, log: CatalogLogger): Local
  */
 export class CardCatalog implements CardSource {
   private byLocale = new Map<Locale, LocaleCards>();
+  private packsByLocale = new Map<Locale, PackSummary[]>();
 
   constructor(
     private readonly db: Database,
@@ -94,17 +146,25 @@ export class CardCatalog implements CardSource {
   }
 
   async reload(): Promise<void> {
-    const rows = await loadActiveCards(this.db);
+    const [rows, packRows] = await Promise.all([loadActiveCards(this.db), loadPacks(this.db)]);
     const byLocale = new Map<Locale, LocaleCards>();
+    const packsByLocale = new Map<Locale, PackSummary[]>();
     for (const locale of localeSchema.options) {
       const localeCards = indexLocale(rows, locale, this.log);
       byLocale.set(locale, localeCards);
+      packsByLocale.set(locale, summarizePacks(packRows, locale, localeCards));
       this.log.info(
         { locale, prompts: localeCards.prompts.length, responses: localeCards.responses.length },
         'card catalog loaded',
       );
     }
     this.byLocale = byLocale;
+    this.packsByLocale = packsByLocale;
+  }
+
+  /** Packs with at least one dealable card in the locale; the counts include NSFW cards. */
+  packsFor(locale: Locale): PackSummary[] {
+    return this.packsByLocale.get(locale) ?? [];
   }
 
   /** An empty `packIds` means every pack. NSFW cards, and every card of an NSFW pack, need `nsfw`. */
