@@ -13,6 +13,9 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    strictPort: true,
+    // `pnpm share` serves the dev server through a Cloudflare quick tunnel on a random subdomain.
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': serverUrl,
       '/healthz': serverUrl,

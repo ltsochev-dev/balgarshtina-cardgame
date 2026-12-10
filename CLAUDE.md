@@ -12,6 +12,8 @@ pnpm install
 cp apps/server/.env.example apps/server/.env   # DATABASE_URL points at the compose Postgres
 docker compose up -d   # Postgres 18 on :5432 (user/password/db: balgarshtina), data in a named volume
 pnpm dev          # server (tsx watch, :3000) and web (Vite, :5173, proxies /api and /ws to :3000); open :5173
+pnpm share        # while pnpm dev runs: Cloudflare quick tunnel to :5173, prints a public trycloudflare.com URL (needs cloudflared)
+docker build -t balgarshtina .   # production image: server + web build, runs migrations at startup (see docs/deployment.md)
 pnpm build        # Vite builds apps/web/dist, then tsdown bundles apps/server into dist/index.js (it serves the web build)
 pnpm typecheck    # tsc --noEmit in every package
 pnpm test         # vitest, all projects (server tests need the compose Postgres)
