@@ -30,3 +30,4 @@ Several replicas only become possible with room routing (see [architecture.md](a
 - **Raw database access:** connect with any Postgres client using the Neon connection string, or use `drizzle-kit studio` locally.
 - **CI (optional):** GitHub Actions builds the image → pushes it to GHCR → k3s pulls it.
 - Validate environment variables with zod at startup; refuse to start if any are missing.
+- Set `TRUST_PROXY=true` in the pod: requests come through Traefik, and without it every client shares the proxy's IP for rate limiting.

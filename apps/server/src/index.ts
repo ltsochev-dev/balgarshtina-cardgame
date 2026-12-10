@@ -6,7 +6,6 @@ const app = await buildApp(env);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
-    // TODO: save every room to room_snapshots before exiting (docs/deployment.md).
     app.close().then(
       () => process.exit(0),
       (err: unknown) => {

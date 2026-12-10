@@ -1,23 +1,75 @@
-import { healthResponseSchema } from '@balgarshtina/protocol';
+import { healthResponseSchema, MAX_CLIENT_MESSAGE_LENGTH } from '@balgarshtina/protocol';
+import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
-import Fastify from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { PlaceholderCardSource } from './cards/placeholder-card-source';
 import type { Env } from './env';
+import { registerErrorHandler } from './http/errors';
+import { roomRoutes } from './http/rooms';
+import { MemorySnapshotStore, RoomManager } from './rooms';
+import { registerGateway } from './ws/gateway';
+import { Heartbeat } from './ws/heartbeat';
+
+/** A UTF-8 character takes up to 4 bytes; the exact character limit is checked when parsing. */
+export const WS_MAX_PAYLOAD_BYTES = MAX_CLIENT_MESSAGE_LENGTH * 4;
+const WS_GOING_AWAY = 1001;
+
+export function redactPlayerToken(url: string): string {
+  return url.replace(/([?&]token=)[^&]*/g, '$1[redacted]');
+}
+
+function serializeRequest(request: FastifyRequest) {
+  return {
+    method: request.method,
+    url: redactPlayerToken(request.url),
+    host: request.host,
+    remoteAddress: request.ip,
+  };
+}
 
 export async function buildApp(env: Env) {
-  const app = Fastify({ logger: { level: env.LOG_LEVEL } }).withTypeProvider<ZodTypeProvider>();
+  const app = Fastify({
+    logger: { level: env.LOG_LEVEL, serializers: { req: serializeRequest } },
+    trustProxy: env.TRUST_PROXY,
+  }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  registerErrorHandler(app);
 
-  await app.register(websocket);
+  const manager = new RoomManager({
+    cards: new PlaceholderCardSource(),
+    store: new MemorySnapshotStore(),
+    log: app.log,
+  });
+  await manager.restore();
+  manager.start();
+  const heartbeat = new Heartbeat();
+  heartbeat.start();
+  app.addHook('onClose', async () => {
+    heartbeat.stop();
+    await manager.shutdown();
+  });
+
+  await app.register(rateLimit, { global: false });
+  await app.register(websocket, {
+    options: { maxPayload: WS_MAX_PAYLOAD_BYTES },
+    // Clients reconnect after 1001, so a restart only costs them a short blip.
+    preClose(done) {
+      for (const client of this.websocketServer.clients) client.close(WS_GOING_AWAY, 'restarting');
+      this.websocketServer.close(() => done());
+    },
+  });
 
   app.get('/healthz', { schema: { response: { 200: healthResponseSchema } } }, async () => ({
     ok: true as const,
   }));
+  await app.register(roomRoutes, { prefix: '/api', manager });
+  registerGateway(app, { manager, heartbeat });
 
   return app;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildApp } from './app';
+import { buildApp, redactPlayerToken } from './app';
 import { loadEnv } from './env';
 
 describe('app', () => {
@@ -9,5 +9,14 @@ describe('app', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
     await app.close();
+  });
+});
+
+describe('redactPlayerToken', () => {
+  it('hides the token in a /ws URL', () => {
+    expect(redactPlayerToken('/ws?room=KQZP&token=secret&x=1')).toBe(
+      '/ws?room=KQZP&token=[redacted]&x=1',
+    );
+    expect(redactPlayerToken('/ws?token=secret')).toBe('/ws?token=[redacted]');
   });
 });

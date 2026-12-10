@@ -24,9 +24,10 @@ GET  /api/packs?locale=bg    → { packs: [{ id, slug, name, description, nsfw, 
 error body                   { code: ErrorCode, message? }
 ```
 
-- `GET /api/rooms/:code` always answers 200. `maxPlayers` lets the invite page say the room is full; `locale` shows the room's language. Joining mid-game is allowed, so `phase` is only information.
+- `POST /api/rooms` answers 201, `/join` 200. Errors use the error body with these statuses: `BAD_REQUEST` 400 (invalid body, path or JSON), `ROOM_NOT_FOUND` 404, every game code (`ROOM_FULL`, `NICKNAME_TAKEN`, …) 409, `RATE_LIMITED` 429, `INTERNAL` 500. `httpStatusFor` in `apps/server/src/http/errors.ts` holds the mapping.
+- `GET /api/rooms/:code` always answers 200 for a well-formed code; a malformed one (`AB1`) is a 400. `maxPlayers` lets the invite page say the room is full; `locale` shows the room's language. Joining mid-game is allowed, so `phase` is only information.
 - `GET /api/packs`: `locale` defaults to `bg`. `name` and `description` are in the requested locale, and the counts are active cards that have text in that locale. Pack `id` is a string because `Settings.packIds` is `string[]`.
-- `@fastify/rate-limit` applies to `POST /rooms` and `/join`.
+- `@fastify/rate-limit` applies to `POST /rooms` (10 a minute per IP) and `/join` (30 a minute per IP). Behind Traefik, `TRUST_PROXY=true` makes the limit see the client's IP instead of the proxy's.
 
 ## WebSocket: everything inside a room
 
@@ -46,7 +47,11 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 - The UI **only draws from `state`**. `event` messages are optional extras.
 - Every action goes through the `game-core` reducer, including lobby actions like start, settings and kick. The action list is in [game-rules.md](game-rules.md).
 - There is no hello, auth, app-level ping or resync message: the token is in the query, the server sends WebSocket ping frames every ~25 seconds, and every connect gets a full snapshot.
-- `id` is a client request id of 1–64 characters. A client message longer than 4096 characters is rejected before `JSON.parse`; the server also sets ws `maxPayload`.
+- `id` is a client request id of 1–64 characters. A client message longer than 4096 characters is rejected before `JSON.parse` with `BAD_REQUEST`. The ws `maxPayload` is 16 KiB (4096 characters × 4 UTF-8 bytes); a larger frame closes the socket with 1009.
+- The gateway checks the query before handing the socket to the room: a malformed or unknown room closes with 4002, a missing or malformed token with 4001. Messages that arrive while the room is still accepting the socket are held and passed on in order.
+- A socket that doesn't answer a ping by the next one (~25 seconds later) is terminated, and the player shows as offline.
+- On shutdown the server closes every socket with 1001, so clients reconnect to the next pod.
+- Request logs replace the `token` query value with `[redacted]`.
 - `parseClientMessage` / `parseServerMessage` never throw. When a message fails the schema but has a usable `id`, the result carries it, so the server can answer `{ t: 'error', id, code: 'BAD_REQUEST' }`.
 
 ### Close codes

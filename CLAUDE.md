@@ -3,7 +3,7 @@
 A browser game in the style of Cards Against Humanity, with our own cards (Bulgarian first, English later).
 Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
 
-**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server/src/rooms` (`Room`, `RoomManager`) is done and tested, but not wired into the app yet; the app has only `/healthz`. Next: the transport (`/api/rooms`, `/ws`), which creates the `RoomManager`. Database and admin are not wired up yet.
+**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms use `MemorySnapshotStore` and a placeholder card source (`cards/placeholder-card-source.ts`) until the database lands. Next: the database (Drizzle, card catalog, `room_snapshots`), then admin.
 
 ## Commands
 

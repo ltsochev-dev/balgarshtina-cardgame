@@ -36,7 +36,7 @@ Don't add scaling machinery until real numbers call for it.
 └──────────────────────────────────────────────────────┘
 ```
 
-- **Transport** knows nothing about card games.
+- **Transport** knows nothing about card games. `http/rooms.ts` maps the room routes onto `RoomManager`, `http/errors.ts` turns every error into `{ code, message? }`, and `ws/gateway.ts` hands `/ws` sockets to `room.connect`. `ws/heartbeat.ts` pings sockets. `buildApp` creates the `RoomManager`, calls `restore()` and `start()`, and calls `shutdown()` when the app closes.
 - **RoomManager** creates rooms with short codes (e.g. `KQZP`) and cleans them up. A room with no connected players for about 30 minutes is ended, its results saved, and its memory freed.
 - **Room** owns one game. It takes actions one at a time through a promise queue (one writer, so no race conditions), runs the reducer, saves a snapshot, sends each player their view, and sends one-off events.
 - **game-core** holds the rules. See [game-rules.md](game-rules.md).
