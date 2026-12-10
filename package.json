@@ -7,9 +7,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "pnpm --filter @balgarshtina/server build",
+    "build": "pnpm --filter @balgarshtina/web build && pnpm --filter @balgarshtina/server build",
     "typecheck": "tsc -p . && pnpm -r typecheck",
-    "dev": "pnpm --filter @balgarshtina/server dev",
+    "dev": "pnpm --parallel --filter @balgarshtina/server --filter @balgarshtina/web dev",
+    "dev:server": "pnpm --filter @balgarshtina/server dev",
+    "dev:web": "pnpm --filter @balgarshtina/web dev",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome check .",

@@ -1,0 +1,29 @@
+import { MessageScreen } from '@/components/Screen';
+import { Toaster } from '@/components/Toaster';
+import { matchRoute, usePathname } from '@/lib/router';
+import { CreateScreen } from '@/screens/CreateScreen';
+import { HomeScreen } from '@/screens/HomeScreen';
+import { RoomScreen } from '@/screens/RoomScreen';
+
+function CurrentScreen() {
+  const route = matchRoute(usePathname());
+  switch (route.name) {
+    case 'home':
+      return <HomeScreen />;
+    case 'create':
+      return <CreateScreen />;
+    case 'room':
+      return <RoomScreen key={route.code} code={route.code} />;
+    case 'notFound':
+      return <MessageScreen title="Няма такава страница" />;
+  }
+}
+
+export function App() {
+  return (
+    <>
+      <CurrentScreen />
+      <Toaster />
+    </>
+  );
+}

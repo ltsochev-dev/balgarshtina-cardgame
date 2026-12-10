@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-display: "Unbounded Variable", Unbounded, "Inter Variable", sans-serif;
+
+  --color-background: #17161b;
+  --color-surface: #211f26;
+  --color-raised: #24212b;
+  --color-border: #2e2b35;
+  --color-edge: #3a3742;
+  --color-foreground: #f4f2ee;
+  --color-muted: #a7a3ae;
+  --color-accent: #ffd23f;
+  --color-accent-hover: #ffe27a;
+  --color-on-accent: #17161b;
+  --color-success: #5cd3c4;
+  --color-danger: #ff8a65;
+
+  --color-prompt: #050506;
+  --color-response: #fbfaf7;
+  --color-response-ink: #17161b;
+  --color-response-brand: #6b6872;
+  --color-card-back: #2a2731;
+  --color-card-back-mark: #45414f;
+
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: var(--color-on-accent);
+  --color-input: var(--color-border);
+  --color-ring: var(--color-foreground);
+  --color-muted-foreground: var(--color-muted);
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-foreground);
+
+  --radius-card: 16px;
+  --radius-button: 14px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-foreground);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .flip-card {
+    perspective: 900px;
+  }
+
+  .flip-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+
+  .flip-card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: inherit;
+  }
+
+  .flip-card-front {
+    transform: rotateY(180deg);
+  }
+
+  .hand-card {
+    transition:
+      transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.3s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card-inner,
+  .hand-card {
+    transition: none;
+  }
+}

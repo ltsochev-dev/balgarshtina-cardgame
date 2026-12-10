@@ -3,7 +3,7 @@
 A browser game in the style of Cards Against Humanity, with our own cards (Bulgarian first, English later).
 Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
 
-**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room and pack routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms save to `room_snapshots` through `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`), so they survive a restart. Cards come from `CardCatalog` (`cards/catalog.ts`), which loads every active card into memory at startup and also builds the `GET /api/packs` list per locale; `db:seed` imports the starter pack `base` from `db/seed/legacy-cards.json`. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, admin_users, room_snapshots) and its first migration exist. `buildApp` opens the `pg` pool, applies pending migrations, loads the card catalog before restoring rooms, and closes the pool on shutdown. Next: the web client (`apps/web`): lobby first, then the game screens. Admin comes after.
+**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room and pack routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms save to `room_snapshots` through `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`), so they survive a restart. Cards come from `CardCatalog` (`cards/catalog.ts`), which loads every active card into memory at startup and also builds the `GET /api/packs` list per locale; `db:seed` imports the starter pack `base` from `db/seed/legacy-cards.json`. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, admin_users, room_snapshots) and its first migration exist. `buildApp` opens the `pg` pool, applies pending migrations, loads the card catalog before restoring rooms, and closes the pool on shutdown. `apps/web` is the React client: home, create (packs + 18+), join by link or code, lobby, and the playing, judging and game-over screens, without Motion animations yet. The server serves its build at `/`. Next: play-test fixes and animations, then admin.
 
 ## Commands
 
@@ -11,8 +11,8 @@ Friends play together on PCs and phones in real time over WebSockets. A native a
 pnpm install
 cp apps/server/.env.example apps/server/.env   # DATABASE_URL points at the compose Postgres
 docker compose up -d   # Postgres 18 on :5432 (user/password/db: balgarshtina), data in a named volume
-pnpm dev          # server with tsx watch on :3000
-pnpm build        # tsdown bundles apps/server into dist/index.js
+pnpm dev          # server (tsx watch, :3000) and web (Vite, :5173, proxies /api and /ws to :3000); open :5173
+pnpm build        # Vite builds apps/web/dist, then tsdown bundles apps/server into dist/index.js (it serves the web build)
 pnpm typecheck    # tsc --noEmit in every package
 pnpm test         # vitest, all projects (server tests need the compose Postgres)
 pnpm lint         # biome check; pnpm format to fix
@@ -41,18 +41,18 @@ tsdown bundles workspace packages and keeps npm dependencies external, so any np
 
 TypeScript everywhere, Node 24 LTS, pnpm workspaces.
 
-- **Server:** Fastify, `@fastify/websocket` (ws), zod + `fastify-type-provider-zod`, pino (Fastify's built-in logger), `@fastify/rate-limit`, `@fastify/static`
+- **Server:** Fastify, `@fastify/websocket` (ws), zod + `fastify-type-provider-zod`, pino (Fastify's built-in logger), `@fastify/rate-limit`, `@fastify/static` (serves the web build)
 - **Data:** Postgres on Neon (free tier, pooled connection string), Drizzle ORM + drizzle-kit migrations
 - **Admin:** AdminJS + `@adminjs/fastify` + **`@adminjs/sql`**. This is not a Drizzle adapter: AdminJS inspects the tables Drizzle creates. Admin passwords use `@node-rs/argon2`.
-- **Client (later):** React 19, Vite, Tailwind v4, shadcn/ui (lobby and forms), Motion (card animations), zustand
+- **Client:** React 19, Vite, Tailwind v4, shadcn-style components on `radix-ui` (lobby and forms), zustand; Motion (card animations) still to come
 - **Tooling:** Vitest, Biome (lint + format; keep `noFloatingPromises` on)
 - **Deploy:** a single Docker image on k3s. One pod; the database is external (Neon).
 
-## Repo layout (planned)
+## Repo layout
 
 ```
 apps/server/          Fastify: http/, ws/, rooms/, admin/, db/ (Drizzle schema + migrations), cards/catalog.ts
-apps/web/             (later) React client, built by Vite, served by the server
+apps/web/             React client (Vite): lib/ (pure helpers), game/ (socket + store), components/, screens/
 packages/game-core/   pure rules: apply(state, action), viewFor(state, playerId), rng, deck logic + tests
 packages/protocol/    zod schemas shared by server and client: messages, actions, player views
 docs/                 project docs; docs/design/mockups holds the UI mockup sources

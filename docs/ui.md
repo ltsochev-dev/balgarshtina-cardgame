@@ -60,7 +60,22 @@ Text-heavy cards, few elements, responsive layout, forms and accessibility all f
 - **Extras:** short sounds on throw and flip; `navigator.vibrate` on reveal (Android only).
 - **Tapping** to select and play is the main interaction on phones; dragging is optional.
 
-## Client tech (later)
+## Client (`apps/web`)
 
-React 19 + Vite, Tailwind v4, shadcn/ui for the lobby, dialogs and settings. The game table uses its own components with Motion. zustand holds the latest `PlayerView`.
-The built client is served by Fastify through `@fastify/static`.
+React 19 + Vite, Tailwind v4, shadcn-style components on `radix-ui` for the lobby, dialogs and settings. The game table uses its own components; Motion comes with the animation pass.
+The built client is served by Fastify through `@fastify/static` (`apps/server/src/http/web-client.ts`); `WEB_DIST_DIR` overrides where it looks (default `apps/web/dist`).
+
+```
+src/lib/        pure helpers with tests: router, storage, prompt filling, fan layout, hand selection, packs, player status, API client
+src/game/       connection.ts (socket, backoff, close codes) and store.ts (zustand: latest view, status, toasts from events)
+src/components/ shared pieces: cards, hand, players list, pack picker, room header, ui/ (button, dialog, menu, switch, checkbox)
+src/screens/    Home, Create, Room (join form + connection states), Lobby, Game (+ game/: submitting, judging, game over)
+```
+
+**Screens:** `/` home (create, or join by code; offers to return to the last room) → `/new` create form (nickname, 18+ toggle, packs) → `/KQZP` room.
+A room link without a stored seat shows the join form (room info from `GET /api/rooms/:code`). With a seat it connects; the screen follows `view.phase`.
+
+**Local storage:** `balgarshtina.sessions` maps a room code to `{ playerId, playerToken, savedAt, pendingSettings? }` (newest 20 kept);
+`balgarshtina.nickname` pre-fills the name field. Close codes 4001–4005 forget the seat (4000 offers "Играй тук" instead); any other close reconnects with backoff (0.3 s → 8 s), and again at once when the tab becomes visible or the network returns.
+
+**Not done yet:** Motion animations, sounds, undoing a played card (the protocol has no action for it), English UI.

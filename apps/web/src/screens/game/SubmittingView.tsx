@@ -1,0 +1,111 @@
+import type { CardId, PlayerView, RoundView } from '@balgarshtina/protocol';
+import { Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CardPile, PromptCard } from '@/components/Cards';
+import { Hand } from '@/components/Hand';
+import { Button } from '@/components/ui/button';
+import { sendAction } from '@/game/store';
+import { me, waitingLabel } from '@/lib/players';
+import { toggleCard } from '@/lib/selection';
+import { ActionBar, RoundHeading } from './RoundHeading';
+
+const RESEND_AFTER_MS = 4000;
+
+function cardsWord(pick: number): string {
+  return pick === 1 ? 'картата' : 'картите';
+}
+
+export function SubmittingView({ view, round }: { view: PlayerView; round: RoundView }) {
+  const self = me(view);
+  const [selected, setSelected] = useState<CardId[]>([]);
+  const [sending, setSending] = useState(false);
+  const pick = round.prompt.pick;
+
+  const isJudge = round.judgeId === view.playerId;
+  const submitted = round.mySubmission !== null;
+  const canPlay = !isJudge && !submitted && (self?.inRound ?? false);
+  const handIds = view.hand.map((card) => card.id).join();
+
+  useEffect(() => {
+    setSelected((current) => current.filter((id) => handIds.split(',').includes(id)));
+  }, [handIds]);
+
+  useEffect(() => {
+    if (!sending) return;
+    if (submitted) {
+      setSending(false);
+      return;
+    }
+    const timer = setTimeout(() => setSending(false), RESEND_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [sending, submitted]);
+
+  const fills = submitted
+    ? (round.mySubmission ?? []).map((card) => card.text)
+    : selected.flatMap((id) => view.hand.find((card) => card.id === id)?.text ?? []);
+
+  const answering = view.players.filter((player) => player.inRound).length;
+  const waiting = waitingLabel(view);
+
+  let title: string;
+  if (isJudge) title = 'Чакаме другите да изиграят';
+  else if (submitted) title = 'Чакаме останалите…';
+  else if (!self?.inRound) title = 'Включваш се от следващия рунд';
+  else
+    title =
+      pick === 1
+        ? 'Избери карта, която да изиграеш'
+        : `Избери ${pick} карти по реда на празните места`;
+
+  const play = () => {
+    if (selected.length !== pick) return;
+    if (sendAction({ type: 'submit', cardIds: selected })) setSending(true);
+  };
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <RoundHeading view={view} round={round} title={title} subtitle={waiting} />
+
+      <div className="mt-4 flex shrink-0 items-center justify-center gap-3.5 px-4 md:mt-6 md:gap-12">
+        <PromptCard prompt={round.prompt} fills={fills} />
+        <CardPile count={round.submittedCount} total={answering} />
+      </div>
+
+      <div className="mt-auto pt-4">
+        <Hand
+          cards={view.hand}
+          selected={canPlay ? selected : []}
+          pick={pick}
+          disabled={!canPlay || sending}
+          onToggle={(cardId) => setSelected((current) => toggleCard(current, cardId, pick))}
+        />
+      </div>
+
+      <ActionBar>
+        {canPlay && selected.length === pick && (
+          <Button className="flex-1 md:flex-none" disabled={sending} onClick={play}>
+            {sending ? 'Изпращаме…' : `Изиграй ${cardsWord(pick)}`}
+          </Button>
+        )}
+        {canPlay && selected.length < pick && (
+          <Button variant="quiet" className="flex-1 md:flex-none" disabled>
+            {selected.length === 0
+              ? 'Докосни карта, за да я избереш'
+              : `Избери още ${pick - selected.length}`}
+          </Button>
+        )}
+        {submitted && (
+          <div className="flex h-13 items-center gap-2 font-semibold text-success">
+            <Check className="size-4.5" strokeWidth={3} />
+            {pick === 1 ? 'Картата ти е на масата' : 'Картите ти са на масата'}
+          </div>
+        )}
+        {isJudge && (
+          <p className="m-0 h-13 content-center text-center text-sm text-muted">
+            Ти си съдия. Когато всички изиграят, ще обръщаш картите.
+          </p>
+        )}
+      </ActionBar>
+    </div>
+  );
+}
