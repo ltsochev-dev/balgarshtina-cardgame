@@ -107,6 +107,16 @@ export class RoomManager {
     return kicked;
   }
 
+  /** After the card catalog changed: returns how many running games got the new cards. */
+  async refreshCards(): Promise<number> {
+    const refreshed = await Promise.all(
+      [...this.rooms.values()].map((room) => room.refreshCards()),
+    );
+    const count = refreshed.filter(Boolean).length;
+    this.ctx.log.info({ rooms: count }, 'Cards refreshed in running games');
+    return count;
+  }
+
   async sweepIdle(): Promise<RoomCode[]> {
     const now = this.ctx.now();
     const expired = [...this.rooms.entries()]

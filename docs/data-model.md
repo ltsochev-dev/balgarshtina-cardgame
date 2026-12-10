@@ -105,7 +105,7 @@ Suggestions live in their own table, not in `cards` with a status: `CardCatalog`
 `PostgresCardRequests` (`cards/card-requests.ts`) refuses a suggestion whose `match_key` matches an active card (`CardCatalog.hasCard`) or another suggestion (the unique index).
 
 **Approval** (`admin/card-request-review.ts`): the admin can edit the text, picks an existing pack and `draw`, and confirms `nsfw` (a new pack is created under Packs first). One transaction locks the row, checks it is still `pending`,
-inserts the `cards` row (with `pick` counted from the blanks) and sets `card_id`, `status`, `nsfw`, `reviewed_by` and `reviewed_at`; then `cardCatalog.reload()`.
+inserts the `cards` row (with `pick` counted from the blanks) and sets `card_id`, `status`, `nsfw`, `reviewed_by` and `reviewed_at`; then the catalog reloads and running games get the new card.
 The suggestion keeps the text the player wrote: rewriting it would also mean a new `match_key`, which could collide with another suggestion. Rejecting sets `status` and an optional `review_note`.
 Suggestions are Bulgarian only for now: `cards.text` is the Bulgarian text, so a card suggested in English would have nothing to put there.
 
@@ -216,7 +216,7 @@ Code: `apps/server/src/admin/` (`index.ts` registers it, `resources.ts` holds th
 - The **"Статистика на картите"** page (`CardStats.tsx`, handler `cardStatsHandler`) shows response or prompt cards with their counts and rates, filtered by pack, game locale and a minimum number of plays (rounds, for prompts), sorted by clicking a column. The client posts its filters; the handler parses them with zod, falling back to the defaults field by field.
 - **Cards:** a `before` hook on new and edit normalizes the text (`normalizeCardText`), derives `pick` from the blanks (so it is not on the form), forces `draw` to 0 for responses and checks prompts have 1–3 blanks (`card-fields.ts`).
   A new card is active unless the form explicitly unticks it. **Card translations** must have as many blanks as the card's `pick`.
-- The new, edit and delete actions on packs, cards and both translation tables have an `after` hook that calls `cardCatalog.reload()`; a failed reload is logged and the edit still succeeds.
+- The new, edit and delete actions on packs, cards and both translation tables have an `after` hook that reloads the catalog and refreshes running games (`refreshCards`); a failed reload is logged and the edit still succeeds.
 - **Packs** with cards cannot be deleted (the foreign key is `RESTRICT`); the admin gets a message to deactivate cards instead. Bulk delete is off for packs.
 - **Card requests** open filtered to `pending`, oldest first. New and edit are off; Approve and Reject are record actions with a custom form (`ReviewCardRequest.tsx`), available only while the row is `pending`.
 - **Admin users:** `password_hash` is hidden; a virtual `password` field is hashed with argon2 on save (at least 12 characters; empty on edit keeps the old one). Emails are lower-cased. An admin cannot delete their own account; bulk delete is off.

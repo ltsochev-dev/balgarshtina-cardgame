@@ -24,6 +24,7 @@ export function createGame({ hostId, nickname, settings }: CreateGameOptions): G
     promptDiscard: [],
     responseDeck: [],
     responseDiscard: [],
+    retiredResponseIds: [],
     round: null,
     roundsPlayed: 0,
     lastJudgeSeat: null,
@@ -43,6 +44,7 @@ export function resetToLobby(game: GameState): void {
   game.promptDiscard = [];
   game.responseDeck = [];
   game.responseDiscard = [];
+  game.retiredResponseIds = [];
   game.round = null;
   game.roundsPlayed = 0;
   game.lastJudgeSeat = null;

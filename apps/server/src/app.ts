@@ -16,6 +16,7 @@ import { runMigrations } from './db/migrate';
 import { PostgresGameHistory } from './db/postgres-game-history';
 import { PostgresSnapshotStore } from './db/postgres-snapshot-store';
 import type { Env } from './env';
+import { type CardReloadResult, cardReloadRoutes } from './http/card-reload';
 import { cardRequestRoutes } from './http/card-requests';
 import { registerErrorHandler } from './http/errors';
 import { packRoutes } from './http/packs';
@@ -75,6 +76,10 @@ export async function buildApp(env: Env) {
   });
   await manager.restore();
   manager.start();
+  const reloadCards = async (): Promise<CardReloadResult> => {
+    await cardCatalog.reload();
+    return { rooms: await manager.refreshCards() };
+  };
   const heartbeat = new Heartbeat();
   heartbeat.start();
   app.addHook('onClose', async () => {
@@ -102,6 +107,13 @@ export async function buildApp(env: Env) {
     prefix: '/api',
     requests: new PostgresCardRequests(database.db, cardCatalog),
   });
+  if (env.CARD_RELOAD_TOKEN) {
+    await app.register(cardReloadRoutes, {
+      prefix: '/api',
+      token: env.CARD_RELOAD_TOKEN,
+      reload: reloadCards,
+    });
+  }
   registerGateway(app, { manager, heartbeat });
 
   if (env.ADMIN_COOKIE_SECRET) {
@@ -110,7 +122,9 @@ export async function buildApp(env: Env) {
       cookieSecret: env.ADMIN_COOKIE_SECRET,
       db: database.db,
       manager,
-      reloadCatalog: () => cardCatalog.reload(),
+      reloadCatalog: async () => {
+        await reloadCards();
+      },
       watchComponents: env.NODE_ENV === 'development',
     });
   } else {

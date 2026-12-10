@@ -23,6 +23,7 @@ POST /api/rooms/:code/join   { nickname }         → { playerId, playerToken } 
 GET  /api/rooms/:code        → { exists: false } | { exists: true, phase, playerCount, maxPlayers, locale }
 GET  /api/packs?locale=bg    → { packs: [{ id, slug, name, description, nsfw, promptCount, responseCount }] }
 POST /api/card-requests      { type, text, nsfw?, authorName?, website? } → 201 { ok: true }   // errors: CARD_EXISTS
+POST /api/cards/reload       Authorization: Bearer <CARD_RELOAD_TOKEN> → { ok: true, rooms }   // errors: UNAUTHORIZED
 error body                   { code: ErrorCode, message? }
 ```
 
@@ -35,7 +36,9 @@ error body                   { code: ErrorCode, message? }
 - `POST /api/card-requests`: a player suggests a card from the "Предложи карта" modal (header on home/create, the menu in a room). It is saved to `card_requests` as `pending` and reaches a game only after an admin approves it.
   Bulgarian only for now. `text` is normalized (`normalizeCardText`: NFC, whitespace collapsed, every blank written as `___`), at most 150 characters. A prompt needs 1–3 blanks and the server sets `pick` from them; a response has none. `authorName` follows the nickname rules.
   `CARD_EXISTS` when an active card or an earlier suggestion has the same text, ignoring case, punctuation and spacing (`cardMatchKey`). `website` is a honeypot: when filled, the answer is the same 201 but nothing is saved. The body is capped at 4 KiB (413).
-- `@fastify/rate-limit` applies to `POST /rooms` (10 a minute per IP), `/join` (30 a minute per IP) and `POST /card-requests` (10 per 10 minutes per IP). Behind Traefik, `TRUST_PROXY=true` makes the limit see the client's IP instead of the proxy's.
+- `POST /api/cards/reload`: for the operator, not the client. Reloads the card catalog from the database and sends `refreshCards` to every running game; `rooms` is how many got it. Use it after changing cards outside AdminJS (SQL, `db:seed`); AdminJS edits already do the same. Served only when `CARD_RELOAD_TOKEN` is set; a missing or wrong bearer token is a 401 `UNAUTHORIZED`.
+  `curl -X POST -H "Authorization: Bearer $CARD_RELOAD_TOKEN" https://<host>/api/cards/reload`
+- `@fastify/rate-limit` applies to `POST /rooms` (10 a minute per IP), `/join` (30 a minute per IP), `POST /cards/reload` (10 a minute per IP) and `POST /card-requests` (10 per 10 minutes per IP). Behind Traefik, `TRUST_PROXY=true` makes the limit see the client's IP instead of the proxy's.
 
 ## WebSocket: everything inside a room
 

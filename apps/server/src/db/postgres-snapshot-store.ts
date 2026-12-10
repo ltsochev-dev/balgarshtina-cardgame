@@ -28,7 +28,7 @@ export class PostgresSnapshotStore implements SnapshotStore {
     return rows.map((row) => ({
       code: row.code,
       version: row.version,
-      game: withGameLog(row.state.game),
+      game: withRetiredResponses(withGameLog(row.state.game)),
       tokenHashes: row.state.tokenHashes,
     }));
   }
@@ -38,4 +38,10 @@ export class PostgresSnapshotStore implements SnapshotStore {
 function withGameLog(game: GameState): GameState {
   const stored: Partial<GameState> = game;
   return stored.log ? game : { ...game, log: emptyGameLog() };
+}
+
+/** Snapshots written before live card refreshes have no retired cards. */
+function withRetiredResponses(game: GameState): GameState {
+  const stored: Partial<GameState> = game;
+  return stored.retiredResponseIds ? game : { ...game, retiredResponseIds: [] };
 }

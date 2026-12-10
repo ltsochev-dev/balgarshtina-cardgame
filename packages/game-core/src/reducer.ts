@@ -8,7 +8,7 @@ const TIMER_ACTIONS: ReadonlySet<AppliedAction['type']> = new Set([
   'nextRound',
 ]);
 
-const ADMIN_ACTIONS: ReadonlySet<AppliedAction['type']> = new Set(['kick']);
+const ADMIN_ACTIONS: ReadonlySet<AppliedAction['type']> = new Set(['kick', 'refreshCards']);
 
 function dispatch(turn: Turn, action: AppliedAction): Outcome {
   switch (action.type) {
@@ -40,6 +40,8 @@ function dispatch(turn: Turn, action: AppliedAction): Outcome {
       return actions.skipCurrentRound(turn);
     case 'playAgain':
       return actions.playAgain(turn);
+    case 'refreshCards':
+      return actions.refreshCards(turn, action.pool);
   }
 }
 

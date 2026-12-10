@@ -184,6 +184,19 @@ export class Room {
     });
   }
 
+  /** Gives a running game the catalog's current cards; false when there is no game to refresh. */
+  refreshCards(): Promise<boolean> {
+    return this.enqueue(() => {
+      if (this.closed || this.game.phase === 'lobby' || this.game.phase === 'gameOver')
+        return false;
+      const pool = this.ctx.cards.poolFor(this.game.settings);
+      const result = this.applyBy(byAdmin, { type: 'refreshCards', pool });
+      if (!result.ok) return false;
+      this.commit(result.state, result.events);
+      return true;
+    });
+  }
+
   join(nickname: string): Promise<JoinResult> {
     return this.enqueue((): JoinResult => {
       if (this.closed) return { ok: false, error: 'ROOM_NOT_FOUND' };

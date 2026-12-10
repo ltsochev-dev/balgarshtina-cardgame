@@ -130,6 +130,35 @@ describe('RoomManager', () => {
     expect(await manager.kick(code, playerId)).toBe(false);
   });
 
+  it('hands new cards to running games and leaves lobbies alone', async () => {
+    const { manager, cards } = harness();
+    const running = manager.create({ nickname: 'Иван', locale: 'bg' });
+    await manager.join(running.code, 'Мария');
+    await manager.join(running.code, 'Петър');
+    manager.create({ nickname: 'Гошо', locale: 'bg' });
+    const socket = new FakeSocket();
+    const connection = await manager.get(running.code)?.connect(running.playerToken, socket);
+    await connection?.receive(
+      JSON.stringify({ t: 'action', id: 'r1', action: { type: 'startGame' } }),
+    );
+    const before = socket.last('state');
+    const hand = before.view.hand;
+    const edited = hand[0];
+    if (!edited) throw new Error('Empty hand');
+    cards.pool = {
+      prompts: cards.pool.prompts,
+      responses: cards.pool.responses.map((card) =>
+        card.id === edited.id ? { ...card, text: 'Нов текст' } : card,
+      ),
+    };
+
+    expect(await manager.refreshCards()).toBe(1);
+
+    const after = socket.last('state');
+    expect(after.version).toBe(before.version + 1);
+    expect(after.view.hand[0]).toEqual({ id: edited.id, text: 'Нов текст' });
+  });
+
   it('restores saved rooms with everyone offline and the same tokens', async () => {
     const first = harness();
     const { code, playerToken } = first.manager.create({ nickname: 'Иван', locale: 'bg' });

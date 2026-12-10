@@ -10,6 +10,8 @@ const envSchema = z.object({
   WEB_DIST_DIR: z.string().min(1).optional(),
   /** Signs the admin session cookie. Without it /admin is not served. */
   ADMIN_COOKIE_SECRET: z.string().min(32).optional(),
+  /** Bearer token for POST /api/cards/reload. Without it the route is not served. */
+  CARD_RELOAD_TOKEN: z.string().min(32).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

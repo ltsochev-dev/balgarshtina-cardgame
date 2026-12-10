@@ -9,7 +9,7 @@ import type {
   SubmissionId,
 } from '@balgarshtina/protocol';
 import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
-import { drawCards, hasEnoughCards, loadDecks } from './decks';
+import { drawCards, hasEnoughCards, loadDecks, refreshDecks } from './decks';
 import { emptyGameLog, resetToLobby } from './game';
 import { isMidGame, removePlayer } from './membership';
 import { findPlayer, normalizeNickname } from './players';
@@ -246,5 +246,11 @@ export function playAgain(turn: Turn): Outcome {
   if (turn.game.phase !== 'gameOver') return 'WRONG_PHASE';
   if (!isHost(turn)) return 'NOT_HOST';
   resetToLobby(turn.game);
+  return undefined;
+}
+
+export function refreshCards(turn: Turn, pool: CardPool): Outcome {
+  if (turn.actor.kind !== 'admin') return 'NOT_ALLOWED';
+  if (isMidGame(turn.game)) refreshDecks(turn.game, pool);
   return undefined;
 }

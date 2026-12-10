@@ -4,14 +4,14 @@ A browser game in the style of Cards Against Humanity, with our own cards (Bulga
 Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
 
 **Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room and pack routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms save to `room_snapshots` through `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`), so they survive a restart. Cards come from `CardCatalog` (`cards/catalog.ts`), which loads every active card into memory at startup and also builds the `GET /api/packs` list per locale; `db:seed` imports the starter pack `base` from `db/seed/legacy-cards.json`. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, card_requests, admin_users, room_snapshots, games, game_players, rounds, plays) and its migrations exist. `buildApp` opens the `pg` pool, applies pending migrations, loads the card catalog before restoring rooms, and closes the pool on shutdown. `apps/web` is the React client: home, create (packs + 18+), join by link or code, lobby, and the playing, judging and game-over screens, animated with Motion (fanned hand, thrown cards, flips; see docs/ui.md). Players can suggest cards from a modal on every screen (`POST /api/card-requests` → `card_requests`, rate-limited). The server serves its build at `/`.
-AdminJS at `/admin` (`admin/`, on when `ADMIN_COOKIE_SECRET` is set) edits packs, cards, translations and admin users, approves or rejects suggestions, and shows live rooms with close and kick (`byAdmin`); card edits reload the catalog.
+AdminJS at `/admin` (`admin/`, on when `ADMIN_COOKIE_SECRET` is set) edits packs, cards, translations and admin users, approves or rejects suggestions, and shows live rooms with close and kick (`byAdmin`); card edits reload the catalog and refresh running games (`refreshCards`); `POST /api/cards/reload` (bearer `CARD_RELOAD_TOKEN`) does the same after changes outside AdminJS.
 Game history: the reducer keeps the current game's round log in `GameState.log`; when a game reaches `gameOver` the Room saves it in the background through the `GameHistoryStore` port (`PostgresGameHistory`: `games`, `game_players`, `rounds`, `plays`, one transaction). The admin shows history read-only under "История" and a "Статистика на картите" page (plays, wins and win rate per response card; rounds, skips and average submissions per prompt). Next: play-test fixes.
 
 ## Commands
 
 ```
 pnpm install
-cp apps/server/.env.example apps/server/.env   # DATABASE_URL points at the compose Postgres; set ADMIN_COOKIE_SECRET for /admin
+cp apps/server/.env.example apps/server/.env   # DATABASE_URL points at the compose Postgres; set ADMIN_COOKIE_SECRET for /admin, CARD_RELOAD_TOKEN for /api/cards/reload
 docker compose up -d   # Postgres 18 on :5432 (user/password/db: balgarshtina), data in a named volume
 pnpm dev          # server (tsx watch, :3000) and web (Vite, :5173, proxies /api and /ws to :3000); open :5173
 pnpm share        # while pnpm dev runs: Cloudflare quick tunnel to :5173, prints a public trycloudflare.com URL (needs cloudflared)

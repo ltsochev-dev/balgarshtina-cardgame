@@ -85,6 +85,8 @@ export interface GameState {
   promptDiscard: CardId[];
   responseDeck: CardId[];
   responseDiscard: CardId[];
+  /** Response cards removed from the catalog while in a hand or on the table: they are played out, then never dealt again. */
+  retiredResponseIds: CardId[];
   round: RoundState | null;
   roundsPlayed: number;
   lastJudgeSeat: number | null;
@@ -102,7 +104,8 @@ export type ServerAction =
   | { type: 'playerJoined'; nickname: string }
   | { type: 'playerConnected' }
   | { type: 'playerDisconnected' }
-  | { type: 'startGame'; pool: CardPool; seed: number; startedAt: number };
+  | { type: 'startGame'; pool: CardPool; seed: number; startedAt: number }
+  | { type: 'refreshCards'; pool: CardPool };
 
 export type GameAction = Exclude<ClientAction, { type: 'startGame' }> | ServerAction;
 

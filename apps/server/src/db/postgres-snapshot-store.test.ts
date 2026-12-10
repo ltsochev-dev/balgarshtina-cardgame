@@ -46,6 +46,23 @@ describe('PostgresSnapshotStore', () => {
     }
   });
 
+  it('loads a snapshot from before live card refreshes with no retired cards', async () => {
+    const snapshot = await newSnapshot();
+    try {
+      const { retiredResponseIds: _, ...oldGame } = snapshot.game;
+      await database.db.insert(roomSnapshots).values({
+        code: snapshot.code,
+        version: snapshot.version,
+        state: { game: oldGame as RoomSnapshot['game'], tokenHashes: snapshot.tokenHashes },
+      });
+
+      const loaded = await store.loadAll();
+      expect(loaded.find((s) => s.code === snapshot.code)?.game.retiredResponseIds).toEqual([]);
+    } finally {
+      await store.remove(snapshot.code);
+    }
+  });
+
   it('overwrites the row on the next save', async () => {
     const snapshot = await newSnapshot();
     try {

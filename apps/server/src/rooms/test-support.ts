@@ -22,7 +22,7 @@ export function makePool(prompts = 20, responses = 100): CardPool {
 
 export class FakeCardSource implements CardSource {
   readonly requests: PoolFilter[] = [];
-  constructor(private readonly pool: CardPool = makePool()) {}
+  constructor(public pool: CardPool = makePool()) {}
 
   poolFor(filter: PoolFilter): CardPool {
     this.requests.push(filter);

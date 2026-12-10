@@ -9,7 +9,7 @@ Original plan, still valid if the VPS moves to k3s: a **~$10 VPS running k3s**, 
 Deployment  app   replicas: 1, strategy: Recreate      (Fastify: client + /admin + /api + /ws)
 Ingress     example.bg → app:3000                       (Traefik, k3s's built-in ingress; WebSockets work without extra config)
 TLS         cert-manager + Let's Encrypt
-Secrets     DATABASE_URL (Neon pooled), ADMIN_COOKIE_SECRET, …
+Secrets     DATABASE_URL (Neon pooled), ADMIN_COOKIE_SECRET, CARD_RELOAD_TOKEN, …
 ```
 
 ## Why `replicas: 1` and `Recreate`
@@ -95,6 +95,7 @@ docker run --rm -p 3000:3000 -e DATABASE_URL=… balgarshtina      # against the
   The image sets `ADMIN_JS_SKIP_BUNDLE=true` and `ADMIN_JS_TMP_DIR=/app/dist/.adminjs`, so the pod serves that file and never runs rollup at startup.
   tsdown also copies `src/admin/components` to `dist/components`: AdminJS checks that each component file exists even when the bundle is prebuilt.
 - `/admin` is served only when `ADMIN_COOKIE_SECRET` (32+ characters, e.g. `openssl rand -base64 48`) is set; without it the server logs that the admin is off.
+- `POST /api/cards/reload` is served only when `CARD_RELOAD_TOKEN` (32+ characters) is set. Call it after changing cards outside AdminJS; see protocol.md.
 - Migrations run at startup: `buildApp` opens the pool and applies pending migrations with Drizzle's built-in migrator (`src/db/migrate.ts`) before rooms are restored and before the server listens. If they fail, the process exits and the pod restarts. tsdown copies `src/db/migrations` to `dist/migrations`, so the image needs no drizzle-kit.
 - The image sets `WEB_DIST_DIR=/app/web`; the default, `../../web/dist` from the bundle, only matches the repo layout. Without an `index.html` there the server logs it and serves only the API.
 - Healthcheck route: `GET /healthz`.
