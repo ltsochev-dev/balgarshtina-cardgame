@@ -77,6 +77,10 @@ manager.closeRoom(code); // admin
 When an admin creates, edits or deletes a card, AdminJS's `after` hooks call `cardCatalog.reload()` directly (same process).
 A running game keeps its own shuffled copy of the card IDs, so admin edits don't affect it.
 
+`CardCatalog` implements the rooms' `CardSource` port. For each locale it keeps the cards that have text in that locale (Bulgarian is `cards.text`, others come from `card_locales`, with no fallback).
+Each card is checked with the protocol's `promptCardSchema` / `responseCardSchema`; a card that fails (for example, blanks ≠ `pick`) is left out and logged as a warning, so one bad row can't stop the server.
+`poolFor` filters by `packIds` (empty means every pack) and `nsfw` (when off, NSFW cards and every card of an NSFW pack are left out). Card and pack ids are the database ids as strings.
+
 ## Sessions and reconnecting
 
 - `POST /rooms` and `POST /rooms/:code/join` return a **player token**. The client keeps it in `localStorage`.

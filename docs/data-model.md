@@ -119,4 +119,8 @@ plays         round_id, player, card_ids int[], won boolean    -- an ordered arr
 - A custom AdminJS page reads `RoomManager` directly (same process): it lists live rooms (code, players, phase, age) with close-room and kick buttons.
 - **Bundle AdminJS's frontend during the Docker build**, not when the app starts: on a small VPS, startup bundling is slow and uses a lot of memory.
 - AdminJS is ESM-only: the server package is `"type": "module"`. tsdown keeps AdminJS external (loaded from `node_modules`), so bundling the server does not touch it.
-- **Bulk import:** a seed script reads a CSV and inserts cards with Drizzle. Use the admin for editing afterwards.
+- **Bulk import:** `pnpm --filter @balgarshtina/server db:seed` runs migrations, then inserts the pack `base` (`Основно тесте`) from `src/db/seed/legacy-cards.json` in one transaction. Use the admin for editing afterwards.
+  If a pack with that slug already exists the seeder changes nothing, so it is safe to rerun and never overwrites admin edits.
+  The JSON keeps the format of the old cards-server (`questionCards` with `value`/`words`, `playerCards` with `value`) plus an optional `nsfw` flag; `db/seed/legacy-cards.ts` converts it:
+  `words` becomes `pick`, long blanks become `___`, and a question with no blank gets ` ___` after it (`Какво ме поддържа във форма? ___`). Response text is kept exactly as written.
+  To seed Neon, run the same command with `DATABASE_URL` set to the Neon URL.
