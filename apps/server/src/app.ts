@@ -15,6 +15,7 @@ import type { Env } from './env';
 import { registerErrorHandler } from './http/errors';
 import { packRoutes } from './http/packs';
 import { roomRoutes } from './http/rooms';
+import { DEFAULT_WEB_DIST_DIR, hasWebClient, registerWebClient } from './http/web-client';
 import { RoomManager } from './rooms';
 import { registerGateway } from './ws/gateway';
 import { Heartbeat } from './ws/heartbeat';
@@ -89,6 +90,13 @@ export async function buildApp(env: Env) {
   await app.register(roomRoutes, { prefix: '/api', manager });
   await app.register(packRoutes, { prefix: '/api', packs: cardCatalog });
   registerGateway(app, { manager, heartbeat });
+
+  const webRoot = env.WEB_DIST_DIR ?? DEFAULT_WEB_DIST_DIR;
+  if (hasWebClient(webRoot)) {
+    await registerWebClient(app, webRoot);
+  } else {
+    app.log.info({ webRoot }, 'no web client build found; serving the API only');
+  }
 
   return app;
 }
