@@ -1,4 +1,5 @@
 import { MessageScreen } from '@/components/Screen';
+import { SuggestCardDialog } from '@/components/SuggestCardDialog';
 import { Toaster } from '@/components/Toaster';
 import { matchRoute, usePathname } from '@/lib/router';
 import { CreateScreen } from '@/screens/CreateScreen';
@@ -23,6 +24,7 @@ export function App() {
   return (
     <>
       <CurrentScreen />
+      <SuggestCardDialog />
       <Toaster />
     </>
   );

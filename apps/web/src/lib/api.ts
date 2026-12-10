@@ -1,6 +1,8 @@
 import {
+  type CardRequestBody,
   type CreateRoomRequest,
   type CreateRoomResponse,
+  cardRequestResponseSchema,
   createRoomResponseSchema,
   errorCodeSchema,
   httpErrorBodySchema,
@@ -69,5 +71,9 @@ export const api = {
 
   roomInfo(code: string): Promise<RoomInfoResponse> {
     return request(`/api/rooms/${code}`, roomInfoResponseSchema);
+  },
+
+  async suggestCard(body: CardRequestBody): Promise<void> {
+    await request('/api/card-requests', cardRequestResponseSchema, postJson(body));
   },
 };

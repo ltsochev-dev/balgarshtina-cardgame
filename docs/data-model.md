@@ -78,6 +78,36 @@ The `*_locales` tables keep a serial `id` (rather than a `(card_id, locale)` pri
 - **Bulgarian grammar:** a response dropped into a blank won't always agree in gender, number or definite article. Write responses as standalone
   noun phrases ("Баба ми на дискотека"), and write prompts so the blank works with any phrase (for example ending with a colon: "…: ___.").
 
+## Player suggestions
+
+```
+card_requests                         -- cards players suggest; an admin approves or rejects them
+  id            serial pk
+  type          text  ('prompt' | 'response')
+  pick          smallint null         -- counted from the blanks; prompts only, 1–3
+  text          text                  -- normalized, as the player wrote it
+  locale        varchar(10) default 'bg'
+  match_key     text                  -- cardMatchKey(text): lower case, letters, digits and _ only
+  nsfw          boolean default false -- the player's suggestion; the admin decides
+  author_name   text null
+  status        text  ('pending' | 'approved' | 'rejected') default 'pending'
+  review_note   text null
+  card_id       int fk → cards null (on delete set null)        -- the card made on approval
+  reviewed_by   int fk → admin_users null (on delete set null)
+  reviewed_at   timestamptz null
+  created_at    timestamptz default now()
+  UNIQUE (locale, match_key)          -- the same card can't be suggested twice
+  INDEX (status, created_at)
+  CHECK ((type='prompt' AND pick BETWEEN 1 AND 3) OR (type='response' AND pick IS NULL))
+```
+
+Suggestions live in their own table, not in `cards` with a status: `CardCatalog` loads every active card, so an unreviewed card must not be one row flag away from a game.
+`PostgresCardRequests` (`cards/card-requests.ts`) refuses a suggestion whose `match_key` matches an active card (`CardCatalog.hasCard`) or another suggestion (the unique index).
+
+**Approval (with the admin, not built yet):** the admin can edit the text, picks a pack (or names a new one) and `draw`, and confirms `nsfw`. One transaction inserts the `cards` row,
+sets `card_id`, `status`, `reviewed_by` and `reviewed_at`; then `cardCatalog.reload()`. Rejecting sets `status` and an optional `review_note`.
+Suggestions are Bulgarian only for now: `cards.text` is the Bulgarian text, so a card suggested in English would have nothing to put there.
+
 ## Admin
 
 ```
@@ -113,13 +143,12 @@ plays         round_id, player, card_ids int[], won boolean    -- an ordered arr
 ## Optional later
 
 - `card_revisions`, if the history needs to show the exact wording a card had when it was played
-- `author_id` + `status` (draft / review / live), if players can submit cards
 - `tags text[]`, for themed decks as a lighter alternative to more packs
 
 ## AdminJS setup notes
 
 - `@adminjs/fastify` `buildAuthenticatedRouter` checks logins against `admin_users`.
-- Resources: Packs and Cards (under "Content"), Admin users, and Games / Rounds / Plays as read-only lists (under "History").
+- Resources: Packs, Cards and Card requests (under "Content"; card requests open filtered to `pending`, with Approve and Reject actions), Admin users, and Games / Rounds / Plays as read-only lists (under "History").
 - The new, edit and delete actions on cards have an `after` hook that calls `cardCatalog.reload()`.
 - A custom AdminJS page reads `RoomManager` directly (same process): it lists live rooms (code, players, phase, age) with close-room and kick buttons.
 - **Bundle AdminJS's frontend during the Docker build**, not when the app starts: on a small VPS, startup bundling is slow and uses a lot of memory.

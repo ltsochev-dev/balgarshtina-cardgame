@@ -13,6 +13,7 @@ import type { z } from 'zod';
 import type { Database } from '../db/client';
 import { cards, packs } from '../db/schema';
 import type { CardSource, PoolFilter } from '../rooms';
+import { cardMatchKey } from './match-key';
 
 /** `cards.text` is Bulgarian; every other locale comes from `card_locales`. */
 const CARD_TEXT_LOCALE: Locale = 'bg';
@@ -31,6 +32,7 @@ interface CatalogEntry<T> {
 interface LocaleCards {
   prompts: CatalogEntry<PromptCard>[];
   responses: CatalogEntry<ResponseCard>[];
+  matchKeys: Set<string>;
 }
 
 type CardRow = Awaited<ReturnType<typeof loadActiveCards>>[number];
@@ -102,10 +104,11 @@ function textIn(row: CardRow, locale: Locale): string | undefined {
 }
 
 function indexLocale(rows: CardRow[], locale: Locale, log: CatalogLogger): LocaleCards {
-  const result: LocaleCards = { prompts: [], responses: [] };
+  const result: LocaleCards = { prompts: [], responses: [], matchKeys: new Set() };
   for (const row of rows) {
     const text = textIn(row, locale);
     if (text === undefined) continue;
+    result.matchKeys.add(cardMatchKey(text));
     const id = String(row.id);
     const entry = { packId: String(row.packId), nsfw: row.nsfw || row.pack.nsfw };
     const rejected = (error: z.ZodError) =>
@@ -165,6 +168,11 @@ export class CardCatalog implements CardSource {
   /** Packs with at least one dealable card in the locale; the counts include NSFW cards. */
   packsFor(locale: Locale): PackSummary[] {
     return this.packsByLocale.get(locale) ?? [];
+  }
+
+  /** Whether an active card in the locale has the same text, as `cardMatchKey` compares it. */
+  hasCard(locale: Locale, text: string): boolean {
+    return this.byLocale.get(locale)?.matchKeys.has(cardMatchKey(text)) ?? false;
   }
 
   /** An empty `packIds` means every pack. NSFW cards, and every card of an NSFW pack, need `nsfw`. */

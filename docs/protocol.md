@@ -9,6 +9,7 @@ WebSocket messages are JSON. Raw `ws` through `@fastify/websocket`; no Socket.IO
 | `constants.ts`           | `MIN_PLAYERS`, `DEFAULT_SETTINGS`. Also exported as `@balgarshtina/protocol/constants`, which has no zod import, so `game-core` can use it and stay free of runtime dependencies |
 | `ws.ts`                  | WebSocket path, query, close codes, client and server messages, parsers                                                                                                          |
 | `http.ts`                | HTTP request and response bodies                                                                                                                                                 |
+| `card-request.ts`        | Suggested-card body, `normalizeCardText`, `countBlanks`                                                                                                                          |
 | `errors.ts`              | Transport error codes and the combined `ErrorCode`                                                                                                                               |
 | `room.ts`, `nickname.ts` | Room code, player token and nickname rules                                                                                                                                       |
 
@@ -21,16 +22,20 @@ POST /api/rooms              { nickname, locale } → { code, playerId, playerTo
 POST /api/rooms/:code/join   { nickname }         → { playerId, playerToken }         // errors: ROOM_NOT_FOUND, ROOM_FULL, NICKNAME_TAKEN
 GET  /api/rooms/:code        → { exists: false } | { exists: true, phase, playerCount, maxPlayers, locale }
 GET  /api/packs?locale=bg    → { packs: [{ id, slug, name, description, nsfw, promptCount, responseCount }] }
+POST /api/card-requests      { type, text, nsfw?, authorName?, website? } → 201 { ok: true }   // errors: CARD_EXISTS
 error body                   { code: ErrorCode, message? }
 ```
 
-- `POST /api/rooms` answers 201, `/join` 200. Errors use the error body with these statuses: `BAD_REQUEST` 400 (invalid body, path or JSON), `ROOM_NOT_FOUND` 404, every game code (`ROOM_FULL`, `NICKNAME_TAKEN`, …) 409, `RATE_LIMITED` 429, `INTERNAL` 500. `httpStatusFor` in `apps/server/src/http/errors.ts` holds the mapping.
+- `POST /api/rooms` answers 201, `/join` 200. Errors use the error body with these statuses: `BAD_REQUEST` 400 (invalid body, path or JSON), `ROOM_NOT_FOUND` 404, every game code (`ROOM_FULL`, `NICKNAME_TAKEN`, …) 409, `CARD_EXISTS` 409, `RATE_LIMITED` 429, `INTERNAL` 500. `httpStatusFor` in `apps/server/src/http/errors.ts` holds the mapping.
 - `GET /api/rooms/:code` always answers 200 for a well-formed code; a malformed one (`AB1`) is a 400. `maxPlayers` lets the invite page say the room is full; `locale` shows the room's language. Joining mid-game is allowed, so `phase` is only information.
 - `GET /api/packs`: `locale` defaults to `bg`. The counts are the cards that can be dealt in that locale: active, with text in that locale, and valid (a prompt whose blanks don't match `pick` is not counted). NSFW cards are counted too.
   A pack with no such cards is left out, so the English list is empty until cards are translated. `name` and `description` come from `pack_locales` and fall back to Bulgarian when missing there (unlike card text, which never does).
   Packs are ordered by `sort_order`, then `id`. Pack `id` is a string because `Settings.packIds` is `string[]`.
   The list is built in memory by `CardCatalog` along with the card pools, so it changes only when the catalog reloads.
-- `@fastify/rate-limit` applies to `POST /rooms` (10 a minute per IP) and `/join` (30 a minute per IP). Behind Traefik, `TRUST_PROXY=true` makes the limit see the client's IP instead of the proxy's.
+- `POST /api/card-requests`: a player suggests a card from the "Предложи карта" modal (header on home/create, the menu in a room). It is saved to `card_requests` as `pending` and reaches a game only after an admin approves it.
+  Bulgarian only for now. `text` is normalized (`normalizeCardText`: NFC, whitespace collapsed, every blank written as `___`), at most 150 characters. A prompt needs 1–3 blanks and the server sets `pick` from them; a response has none. `authorName` follows the nickname rules.
+  `CARD_EXISTS` when an active card or an earlier suggestion has the same text, ignoring case, punctuation and spacing (`cardMatchKey`). `website` is a honeypot: when filled, the answer is the same 201 but nothing is saved. The body is capped at 4 KiB (413).
+- `@fastify/rate-limit` applies to `POST /rooms` (10 a minute per IP), `/join` (30 a minute per IP) and `POST /card-requests` (10 per 10 minutes per IP). Behind Traefik, `TRUST_PROXY=true` makes the limit see the client's IP instead of the proxy's.
 
 ## WebSocket: everything inside a room
 
@@ -72,7 +77,7 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 ## Error codes
 
 - **Game codes** (from `game-core`): `WRONG_PHASE`, `NOT_HOST`, `NOT_JUDGE`, `IS_JUDGE`, `PLAYER_NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_JOINED`, `NOT_IN_ROUND`, `NOT_ENOUGH_PLAYERS`, `ROOM_FULL`, `NICKNAME_TAKEN`, `INVALID_SETTINGS`, `NOT_ENOUGH_CARDS`, `CARD_NOT_IN_HAND`, `WRONG_CARD_COUNT`, `ALREADY_SUBMITTED`, `SUBMISSION_NOT_FOUND`, `ALREADY_REVEALED`, `NOT_ALL_REVEALED`, `CANNOT_TARGET_SELF`.
-- **Transport codes**: `BAD_REQUEST` (malformed WebSocket message or invalid HTTP body), `UNAUTHORIZED`, `ROOM_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL`.
+- **Transport codes**: `BAD_REQUEST` (malformed WebSocket message or invalid HTTP body), `UNAUTHORIZED`, `ROOM_NOT_FOUND`, `RATE_LIMITED`, `CARD_EXISTS`, `INTERNAL`.
 - `ErrorCode` is both sets together; they don't overlap.
 
 ## Input rules

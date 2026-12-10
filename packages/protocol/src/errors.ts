@@ -6,6 +6,7 @@ export const transportErrorCodeSchema = z.enum([
   'UNAUTHORIZED',
   'ROOM_NOT_FOUND',
   'RATE_LIMITED',
+  'CARD_EXISTS',
   'INTERNAL',
 ]);
 export type TransportErrorCode = z.infer<typeof transportErrorCodeSchema>;

@@ -1,5 +1,5 @@
 import type { PlayerView } from '@balgarshtina/protocol';
-import { LogOut, Menu, SkipForward, Users } from 'lucide-react';
+import { LogOut, Menu, SkipForward, SquarePen, Users } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { InviteButton } from '@/components/Invite';
 import { Logo } from '@/components/Logo';
@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { sendAction, useRoomStore } from '@/game/store';
+import { openSuggestCard } from '@/lib/card-suggestion';
 import { me } from '@/lib/players';
 import { navigate } from '@/lib/router';
 import { localStore } from '@/lib/storage';
@@ -88,7 +89,11 @@ export function RoomHeader({
                 Пропусни рунда
               </DropdownMenuItem>
             )}
-            {(inGame || canSkipRound) && <DropdownMenuSeparator className="lg:hidden" />}
+            <DropdownMenuItem onSelect={openSuggestCard}>
+              <SquarePen className="size-4" />
+              Предложи карта
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem destructive onSelect={() => leaveRoom(code)}>
               <LogOut className="size-4" />
               Напусни играта

@@ -27,6 +27,7 @@ const ERROR_MESSAGES: Record<ClientErrorCode, string> = {
   UNAUTHORIZED: 'Сесията ти е изтекла.',
   ROOM_NOT_FOUND: 'Няма стая с този код.',
   RATE_LIMITED: 'Твърде много опити. Изчакай минута.',
+  CARD_EXISTS: 'Такава карта вече има или някой вече я предложи.',
   INTERNAL: 'Сървърът се препъна. Опитай пак.',
   NETWORK: 'Няма връзка със сървъра. Провери интернета.',
 };

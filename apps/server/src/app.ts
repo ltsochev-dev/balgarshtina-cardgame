@@ -8,11 +8,13 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { PostgresCardRequests } from './cards/card-requests';
 import { CardCatalog } from './cards/catalog';
 import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
 import { PostgresSnapshotStore } from './db/postgres-snapshot-store';
 import type { Env } from './env';
+import { cardRequestRoutes } from './http/card-requests';
 import { registerErrorHandler } from './http/errors';
 import { packRoutes } from './http/packs';
 import { roomRoutes } from './http/rooms';
@@ -93,6 +95,10 @@ export async function buildApp(env: Env) {
   }));
   await app.register(roomRoutes, { prefix: '/api', manager });
   await app.register(packRoutes, { prefix: '/api', packs: cardCatalog });
+  await app.register(cardRequestRoutes, {
+    prefix: '/api',
+    requests: new PostgresCardRequests(database.db, cardCatalog),
+  });
   registerGateway(app, { manager, heartbeat });
 
   const webRoot = env.WEB_DIST_DIR ?? DEFAULT_WEB_DIST_DIR;

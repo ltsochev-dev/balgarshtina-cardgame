@@ -13,6 +13,7 @@ const TRANSPORT_STATUS: Record<TransportErrorCode, number> = {
   UNAUTHORIZED: 401,
   ROOM_NOT_FOUND: 404,
   RATE_LIMITED: 429,
+  CARD_EXISTS: 409,
   INTERNAL: 500,
 };
 

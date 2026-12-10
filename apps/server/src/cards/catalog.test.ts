@@ -157,6 +157,16 @@ describe('CardCatalog', () => {
     const pool = catalog.poolFor({ locale: 'bg', packIds: [safePack], nsfw: false });
     expect(pool.responses.map((card) => card.id)).toContain(id('added'));
   });
+
+  it('finds an active card by text, ignoring case and punctuation, in its own locale', async () => {
+    const catalog = await CardCatalog.load(db, new RecordingLogger());
+
+    expect(catalog.hasCard('bg', 'баба ми на дискотека!')).toBe(true);
+    expect(catalog.hasCard('bg', 'Всяка приказка започва с ______')).toBe(true);
+    expect(catalog.hasCard('en', 'Баба ми на дискотека')).toBe(false);
+    expect(catalog.hasCard('en', 'a salad')).toBe(true);
+    expect(catalog.hasCard('bg', 'Стара')).toBe(false);
+  });
 });
 
 describe('CardCatalog.packsFor', () => {

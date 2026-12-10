@@ -1,6 +1,7 @@
 // zod schemas shared by server and client. See docs/protocol.md.
 import { z } from 'zod';
 
+export * from './card-request';
 export * from './constants';
 export * from './errors';
 export * from './game';

@@ -90,6 +90,38 @@ export const adminUsers = pgTable('admin_users', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const cardRequestStatuses = ['pending', 'approved', 'rejected'] as const;
+export type CardRequestStatus = (typeof cardRequestStatuses)[number];
+
+export const cardRequests = pgTable(
+  'card_requests',
+  {
+    id: serial('id').primaryKey(),
+    type: text('type', { enum: cardTypes }).notNull(),
+    pick: smallint('pick'),
+    text: text('text').notNull(),
+    locale: varchar('locale', { length: 10 }).notNull().default('bg'),
+    matchKey: text('match_key').notNull(),
+    nsfw: boolean('nsfw').notNull().default(false),
+    authorName: text('author_name'),
+    status: text('status', { enum: cardRequestStatuses }).notNull().default('pending'),
+    reviewNote: text('review_note'),
+    cardId: integer('card_id').references(() => cards.id, { onDelete: 'set null' }),
+    reviewedBy: integer('reviewed_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('card_requests_locale_match_key_idx').on(table.locale, table.matchKey),
+    index('card_requests_status_created_at_idx').on(table.status, table.createdAt),
+    check(
+      'card_requests_type_pick',
+      sql`(${table.type} = 'prompt' AND ${table.pick} BETWEEN 1 AND 3)
+        OR (${table.type} = 'response' AND ${table.pick} IS NULL)`,
+    ),
+  ],
+);
+
 export interface StoredRoomState {
   game: GameState;
   tokenHashes: Record<string, PlayerId>;
@@ -118,4 +150,9 @@ export const cardsRelations = relations(cards, ({ one, many }) => ({
 
 export const cardLocalesRelations = relations(cardLocales, ({ one }) => ({
   card: one(cards, { fields: [cardLocales.cardId], references: [cards.id] }),
+}));
+
+export const cardRequestsRelations = relations(cardRequests, ({ one }) => ({
+  card: one(cards, { fields: [cardRequests.cardId], references: [cards.id] }),
+  reviewer: one(adminUsers, { fields: [cardRequests.reviewedBy], references: [adminUsers.id] }),
 }));
