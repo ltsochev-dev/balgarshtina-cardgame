@@ -58,6 +58,10 @@ interface Column {
 const api = new ApiClient();
 const PAGE_NAME = 'cardStats';
 
+// @adminjs/fastify reads `.value` of every body field, so a null field crashes the request: empty filters are left out.
+const withoutEmptyFilters = (query: Query) =>
+  Object.fromEntries(Object.entries(query).filter(([, value]) => value !== null));
+
 const count = (value: number | null) => (value === null ? '—' : String(value));
 const percent = (value: number | null) =>
   value === null ? '—' : `${Math.round(value * 1000) / 10}%`;
@@ -109,7 +113,7 @@ export default function CardStats() {
 
   const load = useCallback((next: Query) => {
     api
-      .getPage({ pageName: PAGE_NAME, method: 'post', data: next })
+      .getPage({ pageName: PAGE_NAME, method: 'post', data: withoutEmptyFilters(next) })
       .then((response) => setData(response.data as CardStatsResponse))
       .catch(() => addNotice({ message: 'Статистиката не се зареди', type: 'error' }));
   }, []);

@@ -75,6 +75,10 @@ describe('card stats', () => {
 
   it('parses the page query, falling back field by field or to the defaults', () => {
     expect(parseCardStatsQuery(undefined)).toEqual(DEFAULT_CARD_STATS_QUERY);
+    expect(parseCardStatsQuery({ type: 'response', minPlays: 0 })).toMatchObject({
+      packId: null,
+      locale: null,
+    });
     expect(
       parseCardStatsQuery({
         type: 'prompt',
