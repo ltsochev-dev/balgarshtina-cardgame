@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { buildApp, redactPlayerToken } from './app';
+import { buildApp, DEFAULT_WEB_DIST_DIR, redactPlayerToken } from './app';
 import { createDatabase } from './db/client';
 import { migrationsFolder } from './db/migrate';
 import { loadEnv } from './env';
@@ -39,6 +39,12 @@ describe('app', () => {
     } finally {
       await database.close();
     }
+  });
+});
+
+describe('DEFAULT_WEB_DIST_DIR', () => {
+  it('points at the web app build', () => {
+    expect(DEFAULT_WEB_DIST_DIR).toBe(join(import.meta.dirname, '..', '..', 'web', 'dist'));
   });
 });
 

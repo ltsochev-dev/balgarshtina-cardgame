@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { healthResponseSchema, MAX_CLIENT_MESSAGE_LENGTH } from '@balgarshtina/protocol';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -15,10 +16,13 @@ import type { Env } from './env';
 import { registerErrorHandler } from './http/errors';
 import { packRoutes } from './http/packs';
 import { roomRoutes } from './http/rooms';
-import { DEFAULT_WEB_DIST_DIR, hasWebClient, registerWebClient } from './http/web-client';
+import { hasWebClient, registerWebClient } from './http/web-client';
 import { RoomManager } from './rooms';
 import { registerGateway } from './ws/gateway';
 import { Heartbeat } from './ws/heartbeat';
+
+/** apps/web/dist, both from src/app.ts (tsx) and from the dist/index.js bundle: both are one level below apps/server. */
+export const DEFAULT_WEB_DIST_DIR = resolve(import.meta.dirname, '../../web/dist');
 
 /** A UTF-8 character takes up to 4 bytes; the exact character limit is checked when parsing. */
 export const WS_MAX_PAYLOAD_BYTES = MAX_CLIENT_MESSAGE_LENGTH * 4;

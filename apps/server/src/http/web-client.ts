@@ -1,11 +1,8 @@
 import { existsSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { join, sep } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { errorBody } from './errors';
-
-/** Resolves to apps/web/dist both from src/ (tsx) and from the dist/ bundle. */
-export const DEFAULT_WEB_DIST_DIR = resolve(import.meta.dirname, '../../web/dist');
 
 const SERVER_PREFIXES = ['/api', '/ws', '/admin', '/healthz'];
 
