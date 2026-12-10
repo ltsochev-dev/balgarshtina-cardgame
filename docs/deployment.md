@@ -1,6 +1,9 @@
 # Deployment
 
-Target: a **~$10 VPS running k3s**, a custom domain, **one pod**. The database is external (Neon), so no database pod is needed.
+Target now: **a VPS running Docker Compose behind the host's nginx**, deployed by GitHub Actions over SSH (see [VPS with Docker Compose](#vps-with-docker-compose)).
+One container; the database is external (`DATABASE_URL`).
+
+Original plan, still valid if the VPS moves to k3s: a **~$10 VPS running k3s**, a custom domain, **one pod**, Neon as the database:
 
 ```
 Deployment  app   replicas: 1, strategy: Recreate      (Fastify: client + /admin + /api + /ws)
@@ -15,6 +18,58 @@ Rooms live in memory. A rolling update would run two pods at once, and players i
 With Recreate: on `SIGTERM` the server saves every room to `room_snapshots`, the new pod loads them, and clients reconnect with a 2–3 second blip.
 Set `terminationGracePeriodSeconds` long enough for the snapshot to finish.
 Several replicas only become possible with room routing (see [architecture.md](architecture.md)).
+
+## VPS with Docker Compose
+
+`deploy/` holds what lives on the server: `compose.yaml` (one `app` service, image `ghcr.io/ltsochev-dev/balgarshtina-cardgame:${IMAGE_TAG}`, published on `127.0.0.1:3000` for nginx only),
+`app.env.example` (the container's environment) and `remote.sh` (the only thing CI may run there).
+Compose stops the old container before starting the new one, which is the same one-instance `Recreate` as above; `stop_grace_period: 30s` gives the room snapshot time.
+
+```
+/opt/balgarshtina/
+  compose.yaml   copied from deploy/
+  remote.sh      copied from deploy/, chmod +x
+  app.env        from deploy/app.env.example, filled in (chmod 600)
+  .env           IMAGE_TAG=sha-…   written by remote.sh on every deploy; compose reads it, so a plain `docker compose up -d` keeps the deployed tag
+```
+
+The GHCR package is public, so the server pulls without `docker login`.
+
+**Flow:** a push to `main` → `Build Image` (`.github/workflows/build.yml`) pushes `sha-<short sha>` → `Deploy` (`deploy.yml`, on `workflow_run` success) SSHes in and runs `deploy sha-<short sha>`
+→ `remote.sh` pulls that tag, writes it to `.env` and runs `docker compose up -d --wait`, which waits for the healthcheck (`GET /healthz`); if it fails, the job prints the last 100 log lines and goes red.
+`Deploy` can also be run by hand with a `tag` input, which is how to roll back. `Restart Server` (`restart.yml`, manual) runs `restart`. Both share one concurrency group, so they never overlap.
+Migrations run at startup, so rolling back past a migration leaves the newer schema in place: keep migrations additive.
+
+**SSH key with a forced command.** The deploy user must be in the `docker` group, which is root-equivalent, so the key CI holds is pinned to `remote.sh` and cannot open a shell:
+
+```
+ssh-keygen -t ed25519 -N '' -C github-deploy -f deploy_key       # on your machine
+# on the server, in ~deploy/.ssh/authorized_keys, one line:
+command="/opt/balgarshtina/remote.sh",restrict ssh-ed25519 AAAA… github-deploy
+ssh-keyscan -p 22 your.server > known_hosts                         # verify the fingerprint against the server's
+```
+
+`remote.sh` reads `SSH_ORIGINAL_COMMAND` and accepts only `deploy <tag>` (tag limited to `[A-Za-z0-9._-]`), `restart` and `status`. On the server you can run it directly: `./remote.sh status`.
+
+**GitHub:** create an environment `production` (Settings → Environments) with the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (the private `deploy_key`), `DEPLOY_KNOWN_HOSTS` (the `known_hosts` above) and optionally `DEPLOY_PORT`.
+Add required reviewers to the environment if deploys should wait for approval.
+
+**nginx** must pass the WebSocket upgrade on `/ws` and the client's address (with `TRUST_PROXY=true` in `app.env`):
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;   # map $http_upgrade $connection_upgrade { default upgrade; '' close; } in the http block
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 1h;
+}
+```
+
+Old images pile up; prune them now and then with `docker image prune -a` (it removes every image not used by a container, not only this app's).
 
 ## Docker image
 
@@ -54,10 +109,10 @@ Data lives in the `postgres-data` volume and survives `docker compose down`; `do
 - **Memory:** k3s itself uses ~500 MB. The image with AdminJS used ~280 MB right after startup in a local `docker run` (AdminJS pulls in babel and rollup, ~315 MB of `node_modules`); measure on the VPS before setting the pod's memory limit.
 - **Backups:** Neon handles them (point-in-time restore; the window is short on the free tier). The cards are the real asset, so occasionally run `pg_dump` to somewhere you control.
 - **Raw database access:** connect with any Postgres client using the Neon connection string, or use `drizzle-kit studio` locally.
-- **CI:** `.github/workflows/image.yml` builds the image and pushes it to `ghcr.io/ltsochev-dev/balgarshtina-cardgame` (the cluster then pulls it from there).
+- **CI:** `.github/workflows/build.yml` builds the image and pushes it to `ghcr.io/ltsochev-dev/balgarshtina-cardgame` (the server then pulls it from there).
   Pushes to `main` get the tags `latest` and `sha-<short sha>`. A `v1.2.3` git tag gets `1.2.3` and `1.2`. Pull requests build the image but don't push it.
   It logs in with the workflow's own `GITHUB_TOKEN` (`packages: write`), so it needs no secrets. It builds `linux/amd64` only, because `@node-rs/argon2` ships a native binary per platform and QEMU arm64 builds are slow. If you need an ARM node, add a native `ubuntu-24.04-arm` job.
-  Deploy a `sha-…` tag rather than `latest`: a new tag in the Deployment makes k3s roll out the new image.
+  Deploy a `sha-…` tag rather than `latest`: the tag in use is then always known, and rolling back means deploying an older one.
 - Validate environment variables with zod at startup; refuse to start if any are missing.
 - Set `TRUST_PROXY=true` in the pod: requests come through Traefik, and without it every client shares the proxy's IP for rate limiting.
 

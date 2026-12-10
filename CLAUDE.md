@@ -38,7 +38,7 @@ tsdown bundles workspace packages and keeps npm dependencies external, so any np
 | Database schema (Drizzle, Postgres on Neon) and AdminJS                             | [docs/data-model.md](docs/data-model.md)     |
 | HTTP routes and the WebSocket message protocol                                      | [docs/protocol.md](docs/protocol.md)         |
 | UI mockups (artifact link and sources), visual style, animations                    | [docs/ui.md](docs/ui.md)                     |
-| Docker, k3s, Neon, domain                                                           | [docs/deployment.md](docs/deployment.md)     |
+| Docker, VPS deploy, Neon                                                            | [docs/deployment.md](docs/deployment.md)     |
 | Why things are the way they are, and what was rejected                              | [docs/decisions.md](docs/decisions.md)       |
 
 ## Stack
@@ -50,7 +50,7 @@ TypeScript everywhere, Node 24 LTS, pnpm workspaces.
 - **Admin:** AdminJS + `@adminjs/fastify` + **`@adminjs/sql`**. This is not a Drizzle adapter: AdminJS inspects the tables Drizzle creates. Admin passwords use `@node-rs/argon2`.
 - **Client:** React 19, Vite, Tailwind v4, shadcn-style components on `radix-ui` (lobby and forms), zustand, Motion (`motion/react`) for card animations
 - **Tooling:** Vitest, Biome (lint + format; keep `noFloatingPromises` on)
-- **Deploy:** a single Docker image on k3s. One pod; the database is external (Neon).
+- **Deploy:** a single Docker image from GHCR, run with Docker Compose behind nginx on a VPS (`deploy/`); GitHub Actions deploys over SSH. One container; the database is external.
 
 ## Repo layout
 
