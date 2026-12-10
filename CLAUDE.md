@@ -66,5 +66,6 @@ docs/                 project docs; docs/design/mockups holds the UI mockup sour
 ## Conventions
 
 - UI copy is Bulgarian. Code, comments and docs are English.
+- **No code comments**, unless a comment records a decision that must stay visible in the code so the code doesn't get rewritten over and over (for example: why something non-obvious is done this way). Explain everything else in clear names, types and tests, and put design reasoning in `docs/`.
 - The game name "Българщина" is a working title.
 - Card text marks blanks with `___` (three or more underscores). The number of blanks must equal `pick`.

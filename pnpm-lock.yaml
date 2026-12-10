@@ -52,7 +52,11 @@ importers:
         specifier: ^0.23.9
         version: 0.23.9(tsx@4.23.15)(typescript@7.0.2)
 
-  packages/game-core: {}
+  packages/game-core:
+    dependencies:
+      '@balgarshtina/protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
   packages/protocol:
     dependencies:
