@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>Мобилен — избор на карта</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Unbounded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#17161B}
+a{color:#FFD23F}a:hover{color:#FFE27A}
+button{font-family:inherit}
+button:focus-visible{outline:3px solid #F4F2EE;outline-offset:3px}
+.hcard{transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #17161B; color: #F4F2EE; font-family: Inter, system-ui, sans-serif; overflow: hidden; box-sizing: border-box">
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; border-bottom: 1px solid #2E2B35">
+<div style="font-family: Unbounded, Inter, sans-serif; font-weight: 800; font-size: 16px">Българщина</div>
+<div style="padding: 5px 10px; border-radius: 999px; background: #211F26; border: 1px solid #2E2B35; font-size: 12px; color: #A7A3AE"><span style="font-weight: 700; color: #F4F2EE; letter-spacing: 0.1em">KQZP</span> · Рунд 9</div>
+<button type="button" aria-label="Меню" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: none; background: transparent; color: #F4F2EE; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+</header>
+<div style="flex-shrink: 0; display: flex; justify-content: space-between; padding: 14px 16px 10px">
+<sc-for list="{{players}}" as="p" hint-placeholder-count="6">
+<div style="width: 52px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div style="position: relative; width: 44px; height: 44px">
+<div aria-hidden="true" style="width: 44px; height: 44px; border-radius: 50%; background: {{p.color}}; opacity: {{p.opacity}}; color: #17161B; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; box-shadow: {{p.ring}}">{{p.initial}}</div>
+<span style="position: absolute; right: -6px; bottom: -4px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #17161B; border: 1.5px solid #3A3742; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{p.score}}</span>
+<sc-if value="{{p.played}}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="изигра" width="18" height="18" viewBox="0 0 18 18" style="position: absolute; top: -4px; right: -6px"><circle cx="9" cy="9" r="9" fill="#5CD3C4"></circle><path d="M5 9.2l2.6 2.6L13 6.4" fill="none" stroke="#17161B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+</div>
+<span style="font-size: 11px; font-weight: 600; color: {{p.nameColor}}; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{p.name}}</span>
+</div>
+</sc-for>
+</div>
+<div style="flex-shrink: 0; padding: 6px 16px 0; display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-family: Unbounded, Inter, sans-serif; font-size: 18px; font-weight: 700">{{heading}}</h1>
+<div style="font-size: 13px; color: #A7A3AE">{{waiting}}</div>
+</div>
+<div style="margin-top: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 16px">
+<div style="width: 224px; min-height: 236px; flex-shrink: 0; border-radius: 16px; background: #050506; border: 1px solid #3A3742; box-sizing: border-box; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; box-shadow: 0 14px 32px rgba(0,0,0,.5)">
+<p style="margin: 0; font-size: 17px; font-weight: 800; line-height: 1.3">Ремонтът на пътя се бави вече 12 години заради <sc-if value="{{hasFill}}" hint-placeholder-val="{{ false }}"><span style="color: {{accent}}; text-decoration: underline; text-underline-offset: 3px">{{fillText}}</span></sc-if><sc-if value="{{noFill}}" hint-placeholder-val="{{ true }}"><span style="display: inline-block; width: 72px; border-bottom: 3px solid #F4F2EE"></span></sc-if>.</p>
+<span style="align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; padding: 4px 8px; border: 1px solid #5E5A66; border-radius: 999px">ИЗБЕРИ 1</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+<div style="position: relative; width: 96px; height: 124px">
+<sc-for list="{{pile}}" as="b" hint-placeholder-count="2">
+<div aria-hidden="true" style="position: absolute; left: 8px; top: 8px; width: 80px; height: 108px; border-radius: 10px; background: #2A2731; border: 1px solid #3A3742; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-family: Unbounded, Inter, sans-serif; font-weight: 800; font-size: 24px; color: #45414F; transform: {{b.transform}}">Б</div>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #A7A3AE; text-align: center"><strong style="color: #F4F2EE">{{pileLabel}}</strong><br>изиграха</div>
+</div>
+</div>
+<div style="position: relative; width: 100%; height: 250px; flex-shrink: 0; margin-top: auto">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+<button type="button" class="hcard" onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" aria-label="{{c.text}}" style="position: absolute; bottom: 14px; left: {{c.left}}; width: 128px; height: 180px; transform-origin: 50% 130%; transform: {{c.transform}}; z-index: {{c.z}}; box-shadow: {{c.shadow}}; background: #FBFAF7; color: #17161B; border: none; border-radius: 12px; padding: 12px; box-sizing: border-box; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between">
+<span style="font-size: 14px; font-weight: 700; line-height: 1.25">{{c.text}}</span>
+<span style="font-family: Unbounded, Inter, sans-serif; font-size: 8px; font-weight: 700; color: #6B6872">Българщина</span>
+</button>
+</sc-for>
+</div>
+<div style="flex-shrink: 0; padding: 8px 16px 24px; display: flex; gap: 10px">
+<sc-if value="{{canPlay}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{play}}" style="flex: 1; height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #17161B; font-size: 16px; font-weight: 800; cursor: pointer">Изиграй картата</button></sc-if>
+<sc-if value="{{idle}}" hint-placeholder-val="{{ true }}"><button type="button" disabled="{{ true }}" style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #2E2B35; background: #211F26; color: #A7A3AE; font-size: 15px; font-weight: 700">Докосни карта, за да я избереш</button></sc-if>
+<sc-if value="{{isPlayed}}" hint-placeholder-val="{{ false }}"><div style="flex: 1; height: 52px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #5CD3C4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>На масата е</div><button type="button" onClick="{{undo}}" style="height: 52px; padding: 0 18px; border-radius: 14px; border: 1px solid #2E2B35; background: transparent; color: #F4F2EE; font-size: 14px; font-weight: 600; cursor: pointer">Смени</button></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FFD23F","options":["#FFD23F","#FF8A65","#C6F432","#FF8FC7"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { selected: null, played: null };
+  renderVals() {
+    const accent = this.props.accent ?? '#FFD23F';
+    const { selected, played } = this.state;
+    const all = [
+      { id: 'h1', text: 'Баба ми на дискотека' },
+      { id: 'h2', text: 'Кмет с три джипа' },
+      { id: 'h3', text: 'Ракия за закуска' },
+      { id: 'h4', text: 'Чалга на сватба в 4 сутринта' },
+      { id: 'h5', text: 'Чичо, който знае всичко за футбола' },
+      { id: 'h6', text: 'Тайната рецепта за лютеница' }
+    ];
+    const hand = all.filter((c) => c.id !== played);
+    const n = hand.length;
+    const cards = hand.map((c, i) => {
+      const o = i - (n - 1) / 2;
+      const sel = c.id === selected;
+      const y = o * o * 3 - (sel ? 40 : 0);
+      const rot = sel ? 0 : o * 5;
+      return {
+        ...c,
+        left: 'calc(50% + ' + (o * 46 - 64) + 'px)',
+        transform: 'translateY(' + y + 'px) rotate(' + rot + 'deg)' + (sel ? ' scale(1.08)' : ''),
+        z: sel ? 20 : i + 1,
+        shadow: sel ? '0 0 0 3px ' + accent + ', 0 18px 32px rgba(0,0,0,.55)' : '-4px 6px 16px rgba(0,0,0,.4)',
+        pressed: sel,
+        pick: () => { if (!played) this.setState({ selected: sel ? null : c.id }); }
+      };
+    });
+    const fillCard = all.find((c) => c.id === (played || selected));
+    const pileCount = 2 + (played ? 1 : 0);
+    const pile = [-7, 6, -2].slice(0, pileCount).map((r) => ({ transform: 'rotate(' + r + 'deg)' }));
+    const mk = (name, color, score, extra) => ({ name, initial: name.charAt(0), color, score, opacity: 1, played: false, ring: 'none', nameColor: '#A7A3AE', ...extra });
+    const players = [
+      mk('Мария', '#FF8A65', 5, { played: true }),
+      mk('Иван', '#7FB2FF', 4, { ring: '0 0 0 3px #17161B, 0 0 0 5px ' + accent, nameColor: '#F4F2EE' }),
+      mk('Ти', accent, 3, { played: !!played, nameColor: '#F4F2EE' }),
+      mk('Гошо', '#B892FF', 3, { played: true }),
+      mk('Деси', '#5CD3C4', 2, {}),
+      mk('Петя', '#F28BB4', 1, { opacity: 0.4 })
+    ];
+    return {
+      accent, players, cards, pile,
+      pileLabel: pileCount + ' от 5',
+      heading: played ? 'Чакаме останалите…' : 'Избери карта',
+      waiting: played ? 'Съдия: Иван · чакаме Деси и Петя' : 'Съдия: Иван · чакаме теб, Деси и Петя',
+      hasFill: !!fillCard, noFill: !fillCard,
+      fillText: fillCard ? fillCard.text.charAt(0).toLowerCase() + fillCard.text.slice(1) : '',
+      canPlay: !!selected && !played, idle: !selected && !played, isPlayed: !!played,
+      play: () => this.setState({ played: selected, selected: null }),
+      undo: () => this.setState({ played: null, selected: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

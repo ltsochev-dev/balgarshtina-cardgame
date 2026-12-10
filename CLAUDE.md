@@ -1,0 +1,67 @@
+# Българщина — multiplayer party card game
+
+A browser game in the style of Cards Against Humanity, with our own cards (Bulgarian first, English later).
+Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
+
+**Status:** workspace scaffolded (`apps/server` with `/healthz`, `packages/game-core` with the seeded RNG, `packages/protocol`). Next: game-core rules, then rooms and the WebSocket gateway. Database and admin are not wired up yet.
+
+## Commands
+
+```
+pnpm install
+pnpm dev          # server with tsx watch on :3000 (workspace packages resolved from TS source)
+pnpm build        # tsc -b across all packages
+pnpm test         # vitest, all projects
+pnpm lint         # biome check; pnpm format to fix
+```
+
+Workspace packages export a `source` condition pointing at `src/index.ts`; `tsx` and Vitest use it, `tsc -b` uses `dist`.
+
+## Read these before working on a topic
+
+| Topic                                                                               | Doc                                          |
+| ----------------------------------------------------------------------------------- | -------------------------------------------- |
+| System design: one process, layers, rooms, scaling path                             | [docs/architecture.md](docs/architecture.md) |
+| Game rules and how `game-core` implements them (phases, actions, decks, randomness) | [docs/game-rules.md](docs/game-rules.md)     |
+| Database schema (Drizzle, Postgres on Neon) and AdminJS                             | [docs/data-model.md](docs/data-model.md)     |
+| HTTP routes and the WebSocket message protocol                                      | [docs/protocol.md](docs/protocol.md)         |
+| UI mockups (artifact link and sources), visual style, animations                    | [docs/ui.md](docs/ui.md)                     |
+| Docker, k3s, Neon, domain                                                           | [docs/deployment.md](docs/deployment.md)     |
+| Why things are the way they are, and what was rejected                              | [docs/decisions.md](docs/decisions.md)       |
+
+## Stack
+
+TypeScript everywhere, Node 24 LTS, pnpm workspaces.
+
+- **Server:** Fastify, `@fastify/websocket` (ws), zod + `fastify-type-provider-zod`, pino (Fastify's built-in logger), `@fastify/rate-limit`, `@fastify/static`
+- **Data:** Postgres on Neon (free tier, pooled connection string), Drizzle ORM + drizzle-kit migrations
+- **Admin:** AdminJS + `@adminjs/fastify` + **`@adminjs/sql`**. This is not a Drizzle adapter: AdminJS inspects the tables Drizzle creates. Admin passwords use `@node-rs/argon2`.
+- **Client (later):** React 19, Vite, Tailwind v4, shadcn/ui (lobby and forms), Motion (card animations), zustand
+- **Tooling:** Vitest, Biome (lint + format; keep `noFloatingPromises` on)
+- **Deploy:** a single Docker image on k3s. One pod; the database is external (Neon).
+
+## Repo layout (planned)
+
+```
+apps/server/          Fastify: http/, ws/, rooms/, admin/, db/ (Drizzle schema + migrations), cards/catalog.ts
+apps/web/             (later) React client, built by Vite, served by the server
+packages/game-core/   pure rules: apply(state, action), viewFor(state, playerId), rng, deck logic + tests
+packages/protocol/    zod schemas shared by server and client: messages, actions, player views
+docs/                 project docs; docs/design/mockups holds the UI mockup sources
+```
+
+## Rules that must not be broken
+
+1. **The server is the authority.** Clients send intentions; `game-core` validates every action (phase, player, ownership).
+2. **`game-core` is pure.** No I/O, no `Math.random()`, no `Date.now()`. Randomness comes from a seed stored in the game state; time comes in through actions.
+3. **One writer per room.** A `Room` applies actions one at a time through its queue.
+4. **Per-player views.** `viewFor` hides other players' hands, the draw piles, the RNG seed, the text of face-down submissions, and who played which submission (until the winner is picked).
+5. **Send full snapshots, not diffs.** After every change, each player gets their full view plus a `version` number. Reconnecting just means sending a new snapshot.
+6. **A player is not a socket.** A player token identifies the player; sockets come and go.
+7. **No turn timers in the MVP.** The host can skip a player, skip a round or kick someone, and these are ordinary reducer actions, so timers can send the same actions later.
+
+## Conventions
+
+- UI copy is Bulgarian. Code, comments and docs are English.
+- The game name "Българщина" is a working title.
+- Card text marks blanks with `___` (three or more underscores). The number of blanks must equal `pick`.

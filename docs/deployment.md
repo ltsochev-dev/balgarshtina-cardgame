@@ -1,0 +1,32 @@
+# Deployment
+
+Target: a **~$10 VPS running k3s**, a custom domain, **one pod**. The database is external (Neon), so no database pod is needed.
+
+```
+Deployment  app   replicas: 1, strategy: Recreate      (Fastify: client + /admin + /api + /ws)
+Ingress     example.bg → app:3000                       (Traefik, k3s's built-in ingress; WebSockets work without extra config)
+TLS         cert-manager + Let's Encrypt
+Secrets     DATABASE_URL (Neon pooled), ADMIN_COOKIE_SECRET, …
+```
+
+## Why `replicas: 1` and `Recreate`
+
+Rooms live in memory. A rolling update would run two pods at once, and players in the same room could end up on different pods.
+With Recreate: on `SIGTERM` the server saves every room to `room_snapshots`, the new pod loads them, and clients reconnect with a 2–3 second blip.
+Set `terminationGracePeriodSeconds` long enough for the snapshot to finish.
+Several replicas only become possible with room routing (see [architecture.md](architecture.md)).
+
+## Docker image
+
+- Multi-stage build: install with pnpm → build `game-core`, `protocol`, `server` (and later `web`) → **`pnpm deploy --filter server --prod /out`** → copy `/out` into a slim Node 24 image.
+- **Bundle AdminJS's frontend during the build.** Bundling at startup is slow and uses too much memory on the VPS.
+- Run Drizzle migrations (`drizzle-kit migrate`, or the migrator at startup) before the server starts listening.
+- Healthcheck route: `GET /healthz`.
+
+## Operations
+
+- **Memory:** k3s itself uses ~500 MB, and the app is expected to use ~150–250 MB including AdminJS.
+- **Backups:** Neon handles them (point-in-time restore; the window is short on the free tier). The cards are the real asset, so occasionally run `pg_dump` to somewhere you control.
+- **Raw database access:** connect with any Postgres client using the Neon connection string, or use `drizzle-kit studio` locally.
+- **CI (optional):** GitHub Actions builds the image → pushes it to GHCR → k3s pulls it.
+- Validate environment variables with zod at startup; refuse to start if any are missing.

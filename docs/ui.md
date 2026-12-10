@@ -1,0 +1,66 @@
+# UI
+
+## Mockups (to reuse as the reference)
+
+**Interactive design canvas:** https://claude.ai/artifact/T934ez6i9V8XTZmjWY35K9 (private to the owner)
+**Sources (exact copies):** [docs/design/mockups/](design/mockups/). Each `*.dc.html` file is one screen; `canvas.json` lays them out.
+
+| Screen            | File                     | Size             | What it shows                                                                                                                                              |
+| ----------------- | ------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop · Playing | `Main.dc.html`           | 1440×900 (fluid) | Players sidebar, black prompt card, face-down pile, fanned hand of 6. Tap to lift a card (it previews in the black card's blank), play it, or change it    |
+| Desktop · Judging | `DesktopJudging.dc.html` | 1440×900 (fluid) | You're the judge: 5 face-down submissions; tap to flip (3D), tap to choose, confirm once all are revealed; then owners are revealed and the winner gets +1 |
+| Mobile · Playing  | `MobilePlaying.dc.html`  | 390×844          | Header, avatar strip (judge ring, score badge, played check, offline dimmed), prompt card + pile, fanned hand, full-width play button                      |
+| Mobile · Judging  | `MobileJudging.dc.html`  | 390×844          | Compact prompt card, 2-column grid of cards that flip, a "your choice" badge, confirm button                                                               |
+
+The mockups' logic (fan positions, flip, which button is enabled) shows how the real components should behave.
+
+## Visual style: "card table at night"
+
+| Token            | Value                                                          | Use                                                                                                                                       |
+| ---------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| background       | `#17161B`                                                      | page                                                                                                                                      |
+| surface          | `#211F26`                                                      | chips, disabled buttons                                                                                                                   |
+| raised row       | `#24212B`                                                      | your row in the player list                                                                                                               |
+| border           | `#2E2B35` / `#3A3742`                                          | dividers / card edges                                                                                                                     |
+| text             | `#F4F2EE`                                                      | main text                                                                                                                                 |
+| muted            | `#A7A3AE`                                                      | secondary text (passes 4.5:1 on the background)                                                                                           |
+| **accent**       | `#FFD23F`                                                      | main buttons, judge badge, selected-card ring, filled blank. Text on it is `#17161B`. Alternatives tried: `#FF8A65`, `#C6F432`, `#FF8FC7` |
+| played / success | `#5CD3C4`                                                      | "played" status and check marks                                                                                                           |
+| prompt card      | `#050506` with a `#3A3742` border                              | black card                                                                                                                                |
+| response card    | `#FBFAF7`, text `#17161B`, small brand text `#6B6872`          | white card                                                                                                                                |
+| card back        | `#2A2731`, "Б" mark in `#45414F`                               | face-down card                                                                                                                            |
+| avatar colours   | `#FF8A65 #7FB2FF #B892FF #5CD3C4 #F28BB4` (+ accent for "you") | dark initial on top                                                                                                                       |
+
+**Fonts** (both support Cyrillic): **Unbounded** 600–800 for the logo, headings, scores and card backs; **Inter** 400–800 for everything else.
+(Space Grotesk was not used because it has no Cyrillic.)
+
+**Shapes:** card corners 16–18px desktop / 12–16px mobile; buttons 52px tall with 14px corners; controls at least 44px.
+
+## Layout decisions
+
+- **Phones: portrait.** Mobile web can't reliably force landscape: iOS Safari supports neither `screen.orientation.lock` nor fullscreen,
+  and Android only allows it in fullscreen. No "please rotate" overlay, no CSS rotation tricks. Desktop and tablets get the wide layout.
+  A native app later (Expo) can lock orientation if we ever want that.
+- Playing: prompt at the top, hand at the bottom, status in between. Judging: prompt, then the submissions (a row on desktop, a 2-column grid on phones).
+- On phones the fanned cards overlap, so the selected card's text is shown in the prompt's blank, which makes it readable.
+
+## Rendering: DOM, not canvas or WebGL
+
+Text-heavy cards, few elements, responsive layout, forms and accessibility all favour the DOM. Effects can be added as a small canvas layer
+(for example `canvas-confetti` when a round is won).
+
+## Animations
+
+- **Motion** (formerly Framer Motion). Only animate `transform` and `opacity` so it stays smooth on cheap Android phones. Respect `prefers-reduced-motion` (`useReducedMotion`).
+- **Fanned hand:** each card rotates `offset × spread` around a point below the card (`transform-origin: 50% 120–130%`), with a slight arc `y = offset² × k`. The selected card lifts and comes to the front.
+- **Throwing a card:** `layoutId={card.id}` on the hand card and the table card, inside `<LayoutGroup>`, so Motion animates it across (FLIP). Use a spring and a small random rotation on the table.
+- **Other players' cards:** a card back flies in from that player's avatar (`initial` taken from the avatar's `getBoundingClientRect()`).
+- **Flip:** a parent with `perspective`, an inner element with `transform-style: preserve-3d` and `rotateY(0 → 180deg)`, two faces with `backface-visibility: hidden`, the front face pre-rotated by 180deg.
+- **Pick-2 submissions:** a stack of two cards; flip it, then fan the second card out.
+- **Extras:** short sounds on throw and flip; `navigator.vibrate` on reveal (Android only).
+- **Tapping** to select and play is the main interaction on phones; dragging is optional.
+
+## Client tech (later)
+
+React 19 + Vite, Tailwind v4, shadcn/ui for the lobby, dialogs and settings. The game table uses its own components with Motion. zustand holds the latest `PlayerView`.
+The built client is served by Fastify through `@fastify/static`.
