@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import {
+  currentRound,
+  expectViewIsSafe,
+  handOf,
+  lobby,
+  makePool,
+  ok,
+  revealAll,
+  started,
+  submitAll,
+  submitFor,
+  winRound,
+} from './test-support';
+import type { GameState } from './types';
+import { viewFor } from './view';
+
+const pool = makePool({ pickOf: (n) => (n % 3 === 0 ? 2 : 1) });
+
+function everyPhase(): Record<string, GameState> {
+  const submitting = submitFor(started(4, { pool, seed: 3 }), 'p1');
+  const judging = submitAll(submitting);
+  const firstId = currentRound(judging).submissions[0]?.id ?? '';
+  const partlyRevealed = ok(judging, { type: 'reveal', submissionId: firstId }, 'p0').state;
+  const roundResult = winRound(submitting);
+  const gameOver = winRound(started(4, { pool, settings: { scoreLimit: 1 } }));
+  const abandoned = ok(submitFor(started(3, { pool }), 'p1'), { type: 'leave' }, 'p2').state;
+  return {
+    lobby: lobby(4),
+    submitting,
+    judging,
+    partlyRevealed,
+    allRevealed: revealAll(judging),
+    roundResult,
+    gameOver,
+    abandoned,
+  };
+}
+
+describe('viewFor', () => {
+  for (const [name, state] of Object.entries(everyPhase())) {
+    it(`leaks nothing in ${name}, for every player and an outsider`, () => {
+      for (const player of state.players) expectViewIsSafe(state, player.id);
+      expectViewIsSafe(state, 'outsider');
+    });
+  }
+
+  it('shows your own hand and only counts for others', () => {
+    const state = started(3, { pool });
+    const view = viewFor(state, 'p1');
+    expect(view.hand.map((card) => card.id)).toEqual(handOf(state, 'p1'));
+    expect(view.players.map((p) => p.handCount)).toEqual(state.players.map((p) => p.hand.length));
+    expect(view.players.find((p) => p.id === 'p0')).toMatchObject({ isHost: true, isJudge: true });
+  });
+
+  it('shows only a count of submissions while submitting', () => {
+    const view = viewFor(submitFor(started(4, { pool }), 'p1'), 'p2');
+    expect(view.round?.submittedCount).toBe(1);
+    expect(view.round?.submissions).toEqual([]);
+    expect(view.players.find((p) => p.id === 'p1')?.hasSubmitted).toBe(true);
+  });
+
+  it('shows face-down submissions without text, then text once revealed', () => {
+    const judging = submitAll(started(3, { pool }));
+    const [first, second] = currentRound(judging).submissions;
+    expect(viewFor(judging, 'p1').round?.submissions).toEqual([
+      { id: first?.id, revealed: false },
+      { id: second?.id, revealed: false },
+    ]);
+    const revealed = ok(judging, { type: 'reveal', submissionId: first?.id ?? '' }, 'p0').state;
+    const shown = viewFor(revealed, 'p2').round?.submissions[0];
+    expect(shown?.cards?.map((card) => card.id)).toEqual(first?.cardIds);
+    expect(shown).not.toHaveProperty('playerId');
+  });
+
+  it('reveals every owner once the winner is picked', () => {
+    const result = winRound(started(3, { pool }), 'p2');
+    const view = viewFor(result, 'p1');
+    expect(view.round?.winner?.playerId).toBe('p2');
+    expect(view.round?.submissions.map((s) => s.playerId).sort()).toEqual(['p1', 'p2']);
+  });
+
+  it('reports the game over reason and winners', () => {
+    const view = viewFor(winRound(started(3, { pool, settings: { scoreLimit: 1 } }), 'p1'), 'p2');
+    expect(view.phase).toBe('gameOver');
+    expect(view.gameOver).toEqual({ reason: 'scoreLimit', winnerIds: ['p1'] });
+  });
+
+  it('returns copies that cannot change the state', () => {
+    const state = started(3, { pool });
+    const before = JSON.stringify(state);
+    const view = viewFor(state, 'p1');
+    view.settings.packIds.push('x');
+    const card = view.hand[0];
+    if (card) card.text = 'changed';
+    expect(JSON.stringify(state)).toBe(before);
+  });
+});

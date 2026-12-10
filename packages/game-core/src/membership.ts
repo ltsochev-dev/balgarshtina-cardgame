@@ -1,0 +1,50 @@
+import type { GameEvent, PlayerId } from '@balgarshtina/protocol';
+import { MIN_PLAYERS } from './constants';
+import { discardResponses } from './decks';
+import { findPlayer, nextHost } from './players';
+import { advanceIfAllSubmitted, clearRound, endGame, skipRound } from './round';
+import type { GameState } from './types';
+
+export function isMidGame(game: GameState): boolean {
+  return game.phase === 'submitting' || game.phase === 'judging' || game.phase === 'roundResult';
+}
+
+export function removePlayer(
+  game: GameState,
+  events: GameEvent[],
+  playerId: PlayerId,
+  reason: 'playerLeft' | 'playerKicked',
+): void {
+  const player = findPlayer(game, playerId);
+  if (!player) return;
+  discardResponses(game, player.hand);
+  game.players = game.players.filter((other) => other.id !== playerId);
+  events.push({ type: reason, playerId });
+  if (game.hostId === playerId) {
+    game.hostId = nextHost(game);
+    if (game.hostId !== null) events.push({ type: 'hostChanged', playerId: game.hostId });
+  }
+  if (!isMidGame(game)) return;
+  if (game.players.length < MIN_PLAYERS) {
+    if (game.round && !game.round.winner) clearRound(game);
+    endGame(game, events, 'notEnoughPlayers');
+    return;
+  }
+  withdrawFromRound(game, events, playerId);
+}
+
+function withdrawFromRound(game: GameState, events: GameEvent[], playerId: PlayerId): void {
+  const round = game.round;
+  if (!round) return;
+  round.expectedPlayerIds = round.expectedPlayerIds.filter((id) => id !== playerId);
+  if (game.phase === 'roundResult') return;
+  if (round.judgeId === playerId) {
+    skipRound(game, events);
+    return;
+  }
+  const own = round.submissions.filter((submission) => submission.playerId === playerId);
+  for (const submission of own) discardResponses(game, submission.cardIds);
+  round.submissions = round.submissions.filter((submission) => submission.playerId !== playerId);
+  if (game.phase === 'judging' && round.submissions.length === 0) skipRound(game, events);
+  else advanceIfAllSubmitted(game, events);
+}
