@@ -1,0 +1,34 @@
+import type { RoomCode } from '@balgarshtina/protocol';
+import { eq, sql } from 'drizzle-orm';
+import type { RoomSnapshot, SnapshotStore } from '../rooms';
+import type { Database } from './client';
+import { roomSnapshots } from './schema';
+
+export class PostgresSnapshotStore implements SnapshotStore {
+  constructor(private readonly db: Database) {}
+
+  async save(snapshot: RoomSnapshot): Promise<void> {
+    const state = { game: snapshot.game, tokenHashes: snapshot.tokenHashes };
+    await this.db
+      .insert(roomSnapshots)
+      .values({ code: snapshot.code, state, version: snapshot.version })
+      .onConflictDoUpdate({
+        target: roomSnapshots.code,
+        set: { state, version: snapshot.version, updatedAt: sql`now()` },
+      });
+  }
+
+  async remove(code: RoomCode): Promise<void> {
+    await this.db.delete(roomSnapshots).where(eq(roomSnapshots.code, code));
+  }
+
+  async loadAll(): Promise<RoomSnapshot[]> {
+    const rows = await this.db.select().from(roomSnapshots);
+    return rows.map((row) => ({
+      code: row.code,
+      version: row.version,
+      game: row.state.game,
+      tokenHashes: row.state.tokenHashes,
+    }));
+  }
+}

@@ -64,7 +64,7 @@ manager.closeRoom(code); // admin
 - **After each change:** the sender gets `ack`, every connected player gets `state` (their own `viewFor` and the new `version`), then everyone gets the `event`s. Errors go only to the sender, and the version stays the same.
 - **Outside inputs** come through `RoomContext` (`ports.ts`): the `CardSource` builds the pool for `startGame` from the room's settings, `newSeed` uses `crypto.randomInt`, and `now` drives idle cleanup. Tests pass fakes.
 - **Snapshots** go to a `SnapshotStore` after every change and when a room is created. A `SnapshotWriter` per room writes one snapshot at a time and skips to the newest, so an older snapshot never overwrites a newer one and a slow database never holds up the game. A failed save is logged.
-  `MemorySnapshotStore` stands in until Postgres is wired up.
+  `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`) upserts one `room_snapshots` row per room; tests use `MemorySnapshotStore`.
 - **Restore** (server start) loads every snapshot and marks all players offline, bumping `version`, so reconnecting clients get a newer snapshot.
 - **Idle cleanup:** every minute, rooms with nobody connected for 30 minutes, or with no players left at all, are closed (sockets 4005, snapshot deleted).
   Saving the finished game to history comes with the database.

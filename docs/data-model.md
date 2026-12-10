@@ -92,6 +92,7 @@ room_snapshots  code text pk, state jsonb, version int, updated_at timestamptz
 
 `state` holds `{ game: GameState, tokenHashes: { [sha256(token)]: playerId } }` (`RoomSnapshot` in `apps/server/src/rooms/ports.ts`, minus `code` and `version`).
 Written asynchronously after each action, and all at once on `SIGTERM`. Loaded when the server starts. Deleted when a room is cleaned up.
+`PostgresSnapshotStore` writes it with a plain upsert on `code`: the room's `SnapshotWriter` already sends one write at a time, newest last, so the row needs no version check.
 
 ## Game history (add once games are running)
 

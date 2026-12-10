@@ -10,10 +10,11 @@ import {
 import { PlaceholderCardSource } from './cards/placeholder-card-source';
 import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
+import { PostgresSnapshotStore } from './db/postgres-snapshot-store';
 import type { Env } from './env';
 import { registerErrorHandler } from './http/errors';
 import { roomRoutes } from './http/rooms';
-import { MemorySnapshotStore, RoomManager } from './rooms';
+import { RoomManager } from './rooms';
 import { registerGateway } from './ws/gateway';
 import { Heartbeat } from './ws/heartbeat';
 
@@ -56,7 +57,7 @@ export async function buildApp(env: Env) {
 
   const manager = new RoomManager({
     cards: new PlaceholderCardSource(),
-    store: new MemorySnapshotStore(),
+    store: new PostgresSnapshotStore(database.db),
     log: app.log,
   });
   await manager.restore();
