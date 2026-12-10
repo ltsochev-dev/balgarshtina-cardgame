@@ -18,7 +18,7 @@ pnpm test         # vitest, all projects (server tests need the compose Postgres
 pnpm lint         # biome check; pnpm format to fix
 pnpm --filter @balgarshtina/server db:generate   # after editing src/db/schema.ts: writes a SQL migration
 pnpm --filter @balgarshtina/server db:migrate    # applies pending migrations to DATABASE_URL
-pnpm --filter @balgarshtina/server db:seed       # imports the starter pack 'base' (skipped if it exists)
+pnpm --filter @balgarshtina/server db:seed       # imports the starter pack 'base' and the first admin user (each skipped if present)
 ```
 
 TypeScript uses `moduleResolution: "Bundler"`: relative imports have no file extension, and `tsc` only type-checks.

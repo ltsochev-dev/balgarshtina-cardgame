@@ -84,6 +84,11 @@ The `*_locales` tables keep a serial `id` (rather than a `(card_id, locale)` pri
 admin_users   id, email unique, password_hash (argon2), created_at
 ```
 
+`db:seed` creates the first admin user, but only while `admin_users` is empty; later admins are added in the admin itself.
+The email and password come from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if set. Otherwise the seeder asks in the terminal (the password is not echoed; leave it empty to generate one).
+Without a terminal (CI, a pod) it uses `admin@balgarshtina.local` and prints a generated password once.
+Emails are stored lower-cased. Hashes are argon2id from `@node-rs/argon2` (`src/admin/password.ts`), so a password can't be changed by editing the row in the Neon console: delete the row and run `db:seed` again.
+
 ## Live game state
 
 ```
