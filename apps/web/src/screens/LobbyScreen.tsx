@@ -139,44 +139,45 @@ function StartBar({ view, amHost }: { view: PlayerView; amHost: boolean }) {
     );
   }
   return (
-    <div className="flex flex-col gap-2">
-      <Button
-        className="w-full"
-        disabled={missing > 0}
-        onClick={() => sendAction({ type: 'startGame' })}
-      >
-        {missing > 0 ? `Нужни са още ${plural(missing, 'играч', 'играчи')}` : 'Започни играта'}
-      </Button>
-      {missing > 0 && (
-        <p className="m-0 text-center text-sm text-muted">Играе се с поне {MIN_PLAYERS} души.</p>
-      )}
-    </div>
+    <Button
+      className="w-full"
+      disabled={missing > 0}
+      onClick={() => sendAction({ type: 'startGame' })}
+    >
+      {missing > 0
+        ? `Нужни са още ${plural(missing, 'играч', 'играчи')} (поне ${MIN_PLAYERS})`
+        : 'Започни играта'}
+    </Button>
   );
 }
 
 export function LobbyScreen({ code, view }: { code: string; view: PlayerView }) {
   const amHost = me(view)?.isHost ?? false;
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex h-dvh flex-col">
       <RoomHeader code={code} view={view} />
-      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-6 px-4 py-6 md:grid-cols-2 md:gap-10 md:px-6 md:py-10">
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-1">
-            <h1 className="m-0 font-display text-2xl font-bold md:text-3xl">Лоби</h1>
-            <p className="m-0 text-muted">
-              {amHost ? 'Покани приятели и избери тестетата.' : 'Чакаме всички да влязат.'}
-            </p>
+      <main data-scroll className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid w-full max-w-5xl gap-5 px-4 py-4 md:grid-cols-2 md:gap-10 md:px-6 md:py-6">
+          <div className="flex flex-col gap-4 md:gap-5">
+            <div className="flex flex-col gap-0.5">
+              <h1 className="m-0 font-display text-xl font-bold md:text-2xl">Лоби</h1>
+              <p className="m-0 text-sm text-muted md:text-base">
+                {amHost ? 'Покани приятели и избери тестетата.' : 'Чакаме всички да влязат.'}
+              </p>
+            </div>
+            <InvitePanel code={code} />
+            <PlayersList view={view} showScores={false} />
           </div>
-          <InvitePanel code={code} />
-          <PlayersList view={view} showScores={false} />
-        </div>
-        <div className="flex flex-col gap-6 md:pt-17">
-          <SettingsPanel view={view} amHost={amHost} />
-          <div className="sticky bottom-0 -mx-4 mt-auto border-t border-border bg-background/95 px-4 py-4 backdrop-blur md:static md:mx-0 md:border-none md:bg-transparent md:p-0">
-            <StartBar view={view} amHost={amHost} />
+          <div className="flex flex-col gap-4 md:pt-15">
+            <SettingsPanel view={view} amHost={amHost} />
           </div>
         </div>
       </main>
+      <div className="shrink-0 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto w-full max-w-md">
+          <StartBar view={view} amHost={amHost} />
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fanLayout } from './hand-layout';
+import { fanLayout, handSize } from './hand-layout';
 
-const base = { containerWidth: 1000, cardWidth: 180, pivotDepth: 288, maxStep: 140 };
+const base = { containerWidth: 1000, cardWidth: 180, pivotDepth: 288, maxStep: 140, lift: 40 };
 
 describe('fanLayout', () => {
   it('centres an odd hand with the middle card upright', () => {
@@ -21,6 +21,7 @@ describe('fanLayout', () => {
         cardWidth: card.width,
         pivotDepth: card.pivotDepth,
         maxStep: 70,
+        lift: 30,
         selected: [],
       });
       for (const slot of slots) {
@@ -43,5 +44,31 @@ describe('fanLayout', () => {
 
   it('returns nothing for an empty hand', () => {
     expect(fanLayout({ ...base, count: 0, selected: [] })).toEqual([]);
+  });
+});
+
+describe('handSize', () => {
+  const phone = { maxCardHeight: 180, minCardHeight: 96, aspect: 0.71, pivot: 1.3 };
+
+  it('uses the full card size when there is room', () => {
+    const size = handSize({ ...phone, count: 6, containerHeight: 400 });
+    expect(size.cardHeight).toBe(180);
+    expect(size.cardWidth).toBe(128);
+  });
+
+  it('shrinks the cards so a lifted card still fits the height', () => {
+    const size = handSize({ ...phone, count: 6, containerHeight: 220 });
+    expect(size.cardHeight).toBeLessThan(180);
+    expect(size.bottom + size.cardHeight + size.lift).toBeLessThanOrEqual(220);
+  });
+
+  it('never goes below the minimum', () => {
+    expect(handSize({ ...phone, count: 6, containerHeight: 50 }).cardHeight).toBe(96);
+  });
+
+  it('leaves more room under a wide fan for the outer cards', () => {
+    const one = handSize({ ...phone, count: 1, containerHeight: 400 });
+    const many = handSize({ ...phone, count: 9, containerHeight: 400 });
+    expect(many.bottom).toBeGreaterThan(one.bottom);
   });
 });

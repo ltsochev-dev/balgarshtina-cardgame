@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { sendAction } from '@/game/store';
 import { me, nicknameOf } from '@/lib/players';
 import { cn } from '@/lib/utils';
-import { ActionBar, RoundHeading } from './RoundHeading';
+import { ActionBar, PhaseBody, RoundHeading } from './RoundHeading';
 
 function SubmissionCard({
   submission,
@@ -33,7 +33,7 @@ function SubmissionCard({
   else if (mine) tag = 'Твоята карта';
 
   return (
-    <div className="flex flex-col items-center gap-2.5">
+    <div className="flex flex-col items-center gap-1">
       <button
         type="button"
         onClick={onClick}
@@ -41,7 +41,7 @@ function SubmissionCard({
         aria-label={interactive && !submission.revealed ? 'Скрита карта — обърни' : label}
         aria-pressed={selected}
         className={cn(
-          'flip-card h-48 w-full rounded-xl border-none bg-transparent p-0 text-inherit transition-[transform,box-shadow] duration-250 md:h-58 md:w-45 md:rounded-2xl',
+          'flip-card h-[clamp(7.5rem,24dvh,12rem)] w-full rounded-xl border-none bg-transparent p-0 text-inherit transition-[transform,box-shadow] duration-250 md:h-[clamp(9rem,30dvh,14.5rem)] md:w-[clamp(8.5rem,22dvh,11.25rem)] md:rounded-2xl',
           selected || won
             ? '-translate-y-2.5 shadow-[0_0_0_4px_var(--color-accent),0_20px_36px_rgba(0,0,0,.5)]'
             : 'shadow-[0_10px_24px_rgba(0,0,0,.35)]',
@@ -74,7 +74,7 @@ function SubmissionCard({
       </button>
       <div
         className={cn(
-          'h-5 text-[13px] font-bold',
+          'h-4.5 text-xs font-bold md:text-[13px]',
           mine && !won && !selected ? 'text-muted' : 'text-accent',
         )}
       >
@@ -130,60 +130,60 @@ export function JudgingView({ view, round }: { view: PlayerView; round: RoundVie
   const canAdvance = (me(view)?.isHost ?? false) || isJudge;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <RoundHeading view={view} round={round} title={title} subtitle={subtitle} />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PhaseBody className="pb-3">
+        <RoundHeading view={view} round={round} title={title} subtitle={subtitle} />
 
-      <div className="mt-4 flex justify-center px-4 md:mt-6">
-        <PromptCard prompt={round.prompt} fills={fills} compact />
-      </div>
+        <div className="mt-2 flex shrink-0 justify-center px-4 md:mt-3">
+          <PromptCard prompt={round.prompt} fills={fills} compact />
+        </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-1 px-4 md:mt-7 md:flex md:flex-wrap md:justify-center md:gap-5 md:px-6">
-        {submissions.map((submission) => {
-          const mine = (submission.cards ?? []).some((card) => myCardIds.has(card.id));
-          return (
-            <SubmissionCard
-              key={submission.id}
-              submission={submission}
-              view={view}
-              selected={isJudge && judging && chosen === submission.id}
-              won={winner?.submissionId === submission.id}
-              mine={mine}
-              interactive={isJudge && judging && (!submission.revealed || allRevealed)}
-              onClick={() => onCardClick(submission)}
-            />
-          );
-        })}
-      </div>
+        <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-0.5 px-4 md:mt-4 md:flex md:flex-wrap md:justify-center md:gap-x-5 md:gap-y-1 md:px-6">
+          {submissions.map((submission) => {
+            const mine = (submission.cards ?? []).some((card) => myCardIds.has(card.id));
+            return (
+              <SubmissionCard
+                key={submission.id}
+                submission={submission}
+                view={view}
+                selected={isJudge && judging && chosen === submission.id}
+                won={winner?.submissionId === submission.id}
+                mine={mine}
+                interactive={isJudge && judging && (!submission.revealed || allRevealed)}
+                onClick={() => onCardClick(submission)}
+              />
+            );
+          })}
+        </div>
+      </PhaseBody>
 
-      <div className="mt-auto pt-4">
-        <ActionBar>
-          {judging && isJudge && (
-            <Button
-              className="flex-1 md:flex-none"
-              disabled={!allRevealed || chosen === null}
-              onClick={() => chosen && sendAction({ type: 'pick', submissionId: chosen })}
-            >
-              {!allRevealed
-                ? 'Първо обърни всички карти'
-                : chosen === null
-                  ? 'Избери карта'
-                  : 'Тази карта печели'}
-            </Button>
-          )}
-          {!judging && canAdvance && (
-            <Button
-              variant="outline"
-              className="flex-1 border-foreground md:flex-none"
-              onClick={() => sendAction({ type: 'nextRound' })}
-            >
-              Следващ рунд
-            </Button>
-          )}
-          {!judging && !canAdvance && (
-            <p className="m-0 text-sm text-muted">Чакаме {judgeName} да пусне следващия рунд.</p>
-          )}
-        </ActionBar>
-      </div>
+      <ActionBar>
+        {judging && isJudge && (
+          <Button
+            className="flex-1 md:flex-none"
+            disabled={!allRevealed || chosen === null}
+            onClick={() => chosen && sendAction({ type: 'pick', submissionId: chosen })}
+          >
+            {!allRevealed
+              ? 'Първо обърни всички карти'
+              : chosen === null
+                ? 'Избери карта'
+                : 'Тази карта печели'}
+          </Button>
+        )}
+        {!judging && canAdvance && (
+          <Button
+            variant="outline"
+            className="flex-1 border-foreground md:flex-none"
+            onClick={() => sendAction({ type: 'nextRound' })}
+          >
+            Следващ рунд
+          </Button>
+        )}
+        {!judging && !canAdvance && (
+          <p className="m-0 text-sm text-muted">Чакаме {judgeName} да пусне следващия рунд.</p>
+        )}
+      </ActionBar>
     </div>
   );
 }

@@ -49,7 +49,7 @@ function CreateForm({ packs }: { packs: PackSummary[] }) {
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
+    <form onSubmit={submit} className="flex flex-col gap-5">
       <NicknameField
         value={nickname}
         autoFocus={nickname === ''}
@@ -61,27 +61,28 @@ function CreateForm({ packs }: { packs: PackSummary[] }) {
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="m-0 text-base font-semibold">Тестета</h2>
+        <div className="flex flex-col gap-0.5">
+          <h2 className="m-0 text-base font-semibold">Тестета</h2>
+          <p className="m-0 text-sm text-muted">Можеш да ги смениш и в лобито.</p>
+        </div>
         <NsfwToggle checked={nsfw} onChange={setNsfw} />
         <PackPicker packs={packs} selectedIds={chosenPackIds} nsfw={nsfw} onChange={setPackIds} />
       </section>
 
       {formError && <p className="m-0 text-sm text-danger">{formError}</p>}
 
-      <div className="flex flex-col gap-2">
+      <div className="sticky bottom-0 -mx-4 -mb-5 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:-mb-10">
         <Button
           type="submit"
           className="w-full"
           disabled={submitting || chosenPackIds.length === 0}
         >
-          {submitting ? 'Създаваме стаята…' : 'Създай стаята'}
+          {submitting
+            ? 'Създаваме стаята…'
+            : chosenPackIds.length === 0
+              ? 'Избери поне едно тесте'
+              : 'Създай стаята'}
         </Button>
-        {chosenPackIds.length === 0 && (
-          <p className="m-0 text-center text-sm text-muted">Избери поне едно тесте.</p>
-        )}
-        <p className="m-0 text-center text-sm text-muted">
-          Ще можеш да промениш тестетата в лобито, докато чакаш приятелите си.
-        </p>
       </div>
     </form>
   );

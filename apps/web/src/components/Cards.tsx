@@ -22,15 +22,17 @@ export function PromptCard({
   return (
     <div
       className={cn(
-        'flex shrink-0 flex-col justify-between gap-4 rounded-[18px] border border-edge bg-prompt shadow-[0_18px_40px_rgba(0,0,0,.5)]',
-        compact ? 'min-h-40 w-full max-w-80 p-4' : 'min-h-60 w-56 p-5 md:min-h-75 md:w-60 md:p-6',
+        'flex shrink-0 flex-col justify-between gap-3 rounded-[18px] border border-edge bg-prompt shadow-[0_18px_40px_rgba(0,0,0,.5)]',
+        compact
+          ? 'min-h-28 w-full max-w-80 p-3.5 md:min-h-36 md:p-4'
+          : 'min-h-[clamp(8.5rem,26dvh,18.75rem)] w-[min(14rem,58vw)] p-4 md:w-60 md:p-5',
         className,
       )}
     >
       <p
         className={cn(
           'm-0 font-extrabold leading-snug',
-          compact ? 'text-base' : 'text-[17px] md:text-[21px]',
+          compact ? 'text-[15px] md:text-base' : 'text-[15px] md:text-[clamp(16px,2.6dvh,21px)]',
         )}
       >
         {parts.map((part, index) => {
@@ -89,7 +91,7 @@ export function ResponseFace({
           <span
             key={card.id}
             className={cn(
-              'text-sm leading-tight font-bold md:text-[17px]',
+              'text-sm leading-tight font-bold md:text-[15px]',
               index > 0 && 'border-t border-black/10 pt-2',
             )}
           >
@@ -128,7 +130,7 @@ export function CardPile({ count, total }: { count: number; total: number }) {
   const shown = Math.min(count, PILE_ROTATIONS.length);
   return (
     <div className="flex flex-col items-center gap-2.5">
-      <div className="relative h-31 w-24 md:h-55 md:w-42">
+      <div className="relative h-[clamp(5.5rem,16dvh,7.75rem)] w-[clamp(4.25rem,12dvh,6rem)] md:h-[clamp(8rem,26dvh,13.75rem)] md:w-[clamp(6.25rem,20dvh,10.5rem)]">
         {count === 0 && (
           <div className="absolute inset-2 rounded-xl border-2 border-dashed border-border md:inset-2.5" />
         )}

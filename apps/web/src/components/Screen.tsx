@@ -19,7 +19,7 @@ export function CenteredScreen({ children }: { children: ReactNode }) {
           <Logo className="text-base md:text-xl" />
         </a>
       </header>
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 md:py-12">
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 py-5 md:py-10">
         {children}
       </main>
     </div>

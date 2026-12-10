@@ -44,7 +44,7 @@ export function RoomHeader({
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border pr-2 pl-4 md:h-16 md:px-6">
       <div className="flex min-w-0 items-center gap-3 md:gap-4">
-        <Logo className="text-base md:text-xl" />
+        <Logo className="text-sm min-[400px]:text-base md:text-xl" />
         <div className="flex items-center gap-2 rounded-full border border-border bg-surface whitespace-nowrap px-2.5 py-1 text-xs text-muted md:px-3 md:py-1.5 md:text-[13px]">
           <span className="hidden md:inline">Стая</span>
           <span className="font-bold tracking-[0.12em] text-foreground">{code}</span>

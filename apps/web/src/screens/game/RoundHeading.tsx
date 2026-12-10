@@ -1,7 +1,8 @@
 import type { PlayerView, RoundView } from '@balgarshtina/protocol';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { findPlayer } from '@/lib/players';
+import { cn } from '@/lib/utils';
 
 export function JudgeLine({ view, round }: { view: PlayerView; round: RoundView }) {
   if (round.judgeId === view.playerId) {
@@ -36,19 +37,30 @@ export function RoundHeading({
   subtitle?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1 px-4 md:items-center md:gap-2 md:px-6 md:pt-7 md:text-center">
+    <div className="flex shrink-0 flex-col gap-0.5 px-4 pt-1 md:items-center md:gap-1 md:px-6 md:pt-4 md:text-center">
       <div className="hidden md:block">
         <JudgeLine view={view} round={round} />
       </div>
-      <h1 className="m-0 font-display text-lg font-bold md:text-2xl">{title}</h1>
-      {subtitle && <div className="min-h-5 text-[13px] text-muted md:text-sm">{subtitle}</div>}
+      <h1 className="m-0 font-display text-base leading-tight font-bold md:text-xl">{title}</h1>
+      {subtitle && <div className="min-h-4 truncate text-xs text-muted md:text-sm">{subtitle}</div>}
     </div>
   );
 }
 
+/** The phase's main button: outside the scrolling area, so it is always on screen. */
 export function ActionBar({ children }: { children: ReactNode }) {
+  if (Children.toArray(children).length === 0) return null;
   return (
-    <div className="flex shrink-0 items-center justify-center gap-3 px-4 pt-2 pb-6 md:h-21 md:pb-2">
+    <div className="flex min-h-16 shrink-0 items-center justify-center gap-3 border-t border-border/60 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:min-h-18">
+      {children}
+    </div>
+  );
+}
+
+/** The part of a phase above the action bar; scrolls only if it can't fit. */
+export function PhaseBody({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div data-scroll className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto', className)}>
       {children}
     </div>
   );

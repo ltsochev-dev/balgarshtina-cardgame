@@ -43,6 +43,10 @@ The mockups' logic (fan positions, flip, which button is enabled) shows how the 
   A native app later (Expo) can lock orientation if we ever want that.
 - Playing: prompt at the top, hand at the bottom, status in between. Judging: prompt, then the submissions (a row on desktop, a 2-column grid on phones).
 - On phones the fanned cards overlap, so the selected card's text is shown in the prompt's blank, which makes it readable.
+- **Everything fits the viewport; the main button never scrolls away.** Each phase is a column: header, a body that scrolls only as a last resort (`PhaseBody`),
+  and the `ActionBar` with the phase's button pinned to the bottom (hidden when it has nothing to show). The lobby pins its start bar the same way, and the create form's button is sticky.
+  The hand takes the height that is left and sizes its cards to it (`handSize` in `lib/hand-layout.ts`: up to 240 px tall on desktop and 180 px on phones, down to 120 / 96 px);
+  spacing and lift scale with the card. The prompt card, the pile and the judging cards scale with `dvh`. Checked at 360×600, 390×660, 1366×650 and 1440×900.
 
 ## Rendering: DOM, not canvas or WebGL
 

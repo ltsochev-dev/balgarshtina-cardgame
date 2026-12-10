@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { sendAction } from '@/game/store';
 import { me, waitingLabel } from '@/lib/players';
 import { toggleCard } from '@/lib/selection';
-import { ActionBar, RoundHeading } from './RoundHeading';
+import { ActionBar, PhaseBody, RoundHeading } from './RoundHeading';
 
 const RESEND_AFTER_MS = 4000;
 
@@ -63,15 +63,15 @@ export function SubmittingView({ view, round }: { view: PlayerView; round: Round
   };
 
   return (
-    <div className="flex flex-1 flex-col">
-      <RoundHeading view={view} round={round} title={title} subtitle={waiting} />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PhaseBody>
+        <RoundHeading view={view} round={round} title={title} subtitle={waiting} />
 
-      <div className="mt-4 flex shrink-0 items-center justify-center gap-3.5 px-4 md:mt-6 md:gap-12">
-        <PromptCard prompt={round.prompt} fills={fills} />
-        <CardPile count={round.submittedCount} total={answering} />
-      </div>
+        <div className="mt-2 flex shrink-0 items-center justify-center gap-3.5 px-4 md:mt-4 md:gap-12">
+          <PromptCard prompt={round.prompt} fills={fills} />
+          <CardPile count={round.submittedCount} total={answering} />
+        </div>
 
-      <div className="mt-auto pt-4">
         <Hand
           cards={view.hand}
           selected={canPlay ? selected : []}
@@ -79,7 +79,7 @@ export function SubmittingView({ view, round }: { view: PlayerView; round: Round
           disabled={!canPlay || sending}
           onToggle={(cardId) => setSelected((current) => toggleCard(current, cardId, pick))}
         />
-      </div>
+      </PhaseBody>
 
       <ActionBar>
         {canPlay && selected.length === pick && (
@@ -101,7 +101,7 @@ export function SubmittingView({ view, round }: { view: PlayerView; round: Round
           </div>
         )}
         {isJudge && (
-          <p className="m-0 h-13 content-center text-center text-sm text-muted">
+          <p className="m-0 text-center text-sm text-muted">
             Ти си съдия. Когато всички изиграят, ще обръщаш картите.
           </p>
         )}

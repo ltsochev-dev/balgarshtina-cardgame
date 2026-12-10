@@ -11,13 +11,18 @@ import { SubmittingView } from './game/SubmittingView';
 
 function AvatarStrip({ view }: { view: PlayerView }) {
   return (
-    <ul className="m-0 flex shrink-0 list-none gap-3 overflow-x-auto px-4 pt-3.5 pb-2.5 lg:hidden">
+    <ul className="m-0 flex shrink-0 list-none gap-2.5 overflow-x-auto px-4 pt-2.5 pb-1.5 lg:hidden">
       {view.players.map((player) => {
         const isMe = player.id === view.playerId;
         return (
-          <li key={player.id} className="flex w-13 shrink-0 flex-col items-center gap-1.5">
+          <li key={player.id} className="flex w-12 shrink-0 flex-col items-center gap-1">
             <div className="relative">
-              <Avatar player={player} isMe={isMe} ring={player.isJudge} className="size-11" />
+              <Avatar
+                player={player}
+                isMe={isMe}
+                ring={player.isJudge}
+                className="size-9 text-sm"
+              />
               <span className="absolute -right-1.5 -bottom-1 flex h-5 min-w-5 items-center justify-center rounded-full border-[1.5px] border-edge bg-background px-1 text-[11px] font-bold">
                 {player.score}
               </span>
@@ -33,7 +38,7 @@ function AvatarStrip({ view }: { view: PlayerView }) {
             </div>
             <span
               className={cn(
-                'max-w-13 truncate text-[11px] font-semibold',
+                'max-w-12 truncate text-[10px] font-semibold',
                 player.isJudge ? 'text-accent' : isMe ? 'text-foreground' : 'text-muted',
               )}
             >
@@ -68,7 +73,7 @@ export function GameScreen({ code, view }: { code: string; view: PlayerView }) {
         <aside className="hidden w-76 shrink-0 overflow-y-auto border-r border-border px-4 py-6 lg:block">
           <PlayersList view={view} />
         </aside>
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <AvatarStrip view={view} />
           {view.phase === 'submitting' && round && (
             <SubmittingView key={round.number} view={view} round={round} />
