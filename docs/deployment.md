@@ -54,7 +54,10 @@ Data lives in the `postgres-data` volume and survives `docker compose down`; `do
 - **Memory:** k3s itself uses ~500 MB. The image with AdminJS used ~280 MB right after startup in a local `docker run` (AdminJS pulls in babel and rollup, ~315 MB of `node_modules`); measure on the VPS before setting the pod's memory limit.
 - **Backups:** Neon handles them (point-in-time restore; the window is short on the free tier). The cards are the real asset, so occasionally run `pg_dump` to somewhere you control.
 - **Raw database access:** connect with any Postgres client using the Neon connection string, or use `drizzle-kit studio` locally.
-- **CI (optional):** GitHub Actions builds the image → pushes it to GHCR → k3s pulls it.
+- **CI:** `.github/workflows/image.yml` builds the image and pushes it to `ghcr.io/ltsochev-dev/balgarshtina-cardgame` (the cluster then pulls it from there).
+  Pushes to `main` get the tags `latest` and `sha-<short sha>`. A `v1.2.3` git tag gets `1.2.3` and `1.2`. Pull requests build the image but don't push it.
+  It logs in with the workflow's own `GITHUB_TOKEN` (`packages: write`), so it needs no secrets. It builds `linux/amd64` only, because `@node-rs/argon2` ships a native binary per platform and QEMU arm64 builds are slow. If you need an ARM node, add a native `ubuntu-24.04-arm` job.
+  Deploy a `sha-…` tag rather than `latest`: a new tag in the Deployment makes k3s roll out the new image.
 - Validate environment variables with zod at startup; refuse to start if any are missing.
 - Set `TRUST_PROXY=true` in the pod: requests come through Traefik, and without it every client shares the proxy's IP for rate limiting.
 
