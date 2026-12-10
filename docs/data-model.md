@@ -84,6 +84,11 @@ The `*_locales` tables keep a serial `id` (rather than a `(card_id, locale)` pri
 admin_users   id, email unique, password_hash (argon2), created_at
 ```
 
+`db:seed` creates the first admin user, but only while `admin_users` is empty; later admins are added in the admin itself.
+The email and password come from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if set. Otherwise the seeder asks in the terminal (the password is not echoed; leave it empty to generate one).
+Without a terminal (CI, a pod) it uses `admin@balgarshtina.local` and prints a generated password once.
+Emails are stored lower-cased. Hashes are argon2id from `@node-rs/argon2` (`src/admin/password.ts`), so a password can't be changed by editing the row in the Neon console: delete the row and run `db:seed` again.
+
 ## Live game state
 
 ```
@@ -92,6 +97,7 @@ room_snapshots  code text pk, state jsonb, version int, updated_at timestamptz
 
 `state` holds `{ game: GameState, tokenHashes: { [sha256(token)]: playerId } }` (`RoomSnapshot` in `apps/server/src/rooms/ports.ts`, minus `code` and `version`).
 Written asynchronously after each action, and all at once on `SIGTERM`. Loaded when the server starts. Deleted when a room is cleaned up.
+`PostgresSnapshotStore` writes it with a plain upsert on `code`: the room's `SnapshotWriter` already sends one write at a time, newest last, so the row needs no version check.
 
 ## Game history (add once games are running)
 
@@ -118,4 +124,8 @@ plays         round_id, player, card_ids int[], won boolean    -- an ordered arr
 - A custom AdminJS page reads `RoomManager` directly (same process): it lists live rooms (code, players, phase, age) with close-room and kick buttons.
 - **Bundle AdminJS's frontend during the Docker build**, not when the app starts: on a small VPS, startup bundling is slow and uses a lot of memory.
 - AdminJS is ESM-only: the server package is `"type": "module"`. tsdown keeps AdminJS external (loaded from `node_modules`), so bundling the server does not touch it.
-- **Bulk import:** a seed script reads a CSV and inserts cards with Drizzle. Use the admin for editing afterwards.
+- **Bulk import:** `pnpm --filter @balgarshtina/server db:seed` runs migrations, then inserts the pack `base` (`Основно тесте`) from `src/db/seed/legacy-cards.json` in one transaction. Use the admin for editing afterwards.
+  If a pack with that slug already exists the seeder changes nothing, so it is safe to rerun and never overwrites admin edits.
+  The JSON keeps the format of the old cards-server (`questionCards` with `value`/`words`, `playerCards` with `value`) plus an optional `nsfw` flag; `db/seed/legacy-cards.ts` converts it:
+  `words` becomes `pick`, long blanks become `___`, and a question with no blank gets ` ___` after it (`Какво ме поддържа във форма? ___`). Response text is kept exactly as written.
+  To seed Neon, run the same command with `DATABASE_URL` set to the Neon URL.

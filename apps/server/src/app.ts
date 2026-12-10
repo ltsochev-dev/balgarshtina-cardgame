@@ -7,13 +7,14 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
-import { PlaceholderCardSource } from './cards/placeholder-card-source';
+import { CardCatalog } from './cards/catalog';
 import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
+import { PostgresSnapshotStore } from './db/postgres-snapshot-store';
 import type { Env } from './env';
 import { registerErrorHandler } from './http/errors';
 import { roomRoutes } from './http/rooms';
-import { MemorySnapshotStore, RoomManager } from './rooms';
+import { RoomManager } from './rooms';
 import { registerGateway } from './ws/gateway';
 import { Heartbeat } from './ws/heartbeat';
 
@@ -46,17 +47,19 @@ export async function buildApp(env: Env) {
   const database = createDatabase(env.DATABASE_URL, (err) =>
     app.log.error({ err }, 'idle database connection failed'),
   );
+  let cardCatalog: CardCatalog;
   try {
     await runMigrations(database.db);
+    app.log.info('database migrations are up to date');
+    cardCatalog = await CardCatalog.load(database.db, app.log);
   } catch (err) {
     await database.close();
     throw err;
   }
-  app.log.info('database migrations are up to date');
 
   const manager = new RoomManager({
-    cards: new PlaceholderCardSource(),
-    store: new MemorySnapshotStore(),
+    cards: cardCatalog,
+    store: new PostgresSnapshotStore(database.db),
     log: app.log,
   });
   await manager.restore();

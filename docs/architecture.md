@@ -64,7 +64,7 @@ manager.closeRoom(code); // admin
 - **After each change:** the sender gets `ack`, every connected player gets `state` (their own `viewFor` and the new `version`), then everyone gets the `event`s. Errors go only to the sender, and the version stays the same.
 - **Outside inputs** come through `RoomContext` (`ports.ts`): the `CardSource` builds the pool for `startGame` from the room's settings, `newSeed` uses `crypto.randomInt`, and `now` drives idle cleanup. Tests pass fakes.
 - **Snapshots** go to a `SnapshotStore` after every change and when a room is created. A `SnapshotWriter` per room writes one snapshot at a time and skips to the newest, so an older snapshot never overwrites a newer one and a slow database never holds up the game. A failed save is logged.
-  `MemorySnapshotStore` stands in until Postgres is wired up.
+  `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`) upserts one `room_snapshots` row per room; tests use `MemorySnapshotStore`.
 - **Restore** (server start) loads every snapshot and marks all players offline, bumping `version`, so reconnecting clients get a newer snapshot.
 - **Idle cleanup:** every minute, rooms with nobody connected for 30 minutes, or with no players left at all, are closed (sockets 4005, snapshot deleted).
   Saving the finished game to history comes with the database.
@@ -76,6 +76,10 @@ manager.closeRoom(code); // admin
 `cards/catalog.ts` loads all active cards from Postgres when the server starts. Dealing a card never touches the database.
 When an admin creates, edits or deletes a card, AdminJS's `after` hooks call `cardCatalog.reload()` directly (same process).
 A running game keeps its own shuffled copy of the card IDs, so admin edits don't affect it.
+
+`CardCatalog` implements the rooms' `CardSource` port. For each locale it keeps the cards that have text in that locale (Bulgarian is `cards.text`, others come from `card_locales`, with no fallback).
+Each card is checked with the protocol's `promptCardSchema` / `responseCardSchema`; a card that fails (for example, blanks ≠ `pick`) is left out and logged as a warning, so one bad row can't stop the server.
+`poolFor` filters by `packIds` (empty means every pack) and `nsfw` (when off, NSFW cards and every card of an NSFW pack are left out). Card and pack ids are the database ids as strings.
 
 ## Sessions and reconnecting
 

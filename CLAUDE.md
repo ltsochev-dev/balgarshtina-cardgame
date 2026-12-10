@@ -3,7 +3,7 @@
 A browser game in the style of Cards Against Humanity, with our own cards (Bulgarian first, English later).
 Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
 
-**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms use `MemorySnapshotStore` and a placeholder card source (`cards/placeholder-card-source.ts`) until the database lands. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, admin_users, room_snapshots) and its first migration exist. `buildApp` opens the `pg` pool, applies pending migrations before restoring rooms, and closes the pool on shutdown; nothing queries the tables yet. Next: the card catalog and a Postgres `SnapshotStore`, then admin.
+**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms save to `room_snapshots` through `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`), so they survive a restart. Cards come from `CardCatalog` (`cards/catalog.ts`), which loads every active card into memory at startup; `db:seed` imports the starter pack `base` from `db/seed/legacy-cards.json`. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, admin_users, room_snapshots) and its first migration exist. `buildApp` opens the `pg` pool, applies pending migrations, loads the card catalog before restoring rooms, and closes the pool on shutdown. Next: `GET /api/packs`, then admin.
 
 ## Commands
 
@@ -18,6 +18,7 @@ pnpm test         # vitest, all projects (server tests need the compose Postgres
 pnpm lint         # biome check; pnpm format to fix
 pnpm --filter @balgarshtina/server db:generate   # after editing src/db/schema.ts: writes a SQL migration
 pnpm --filter @balgarshtina/server db:migrate    # applies pending migrations to DATABASE_URL
+pnpm --filter @balgarshtina/server db:seed       # imports the starter pack 'base' and the first admin user (each skipped if present)
 ```
 
 TypeScript uses `moduleResolution: "Bundler"`: relative imports have no file extension, and `tsc` only type-checks.
