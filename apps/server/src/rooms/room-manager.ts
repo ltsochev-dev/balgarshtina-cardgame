@@ -1,12 +1,13 @@
 import type {
   CreateRoomResponse,
   Locale,
+  PlayerId,
   RoomCode,
   RoomInfoResponse,
 } from '@balgarshtina/protocol';
 import type { CardSource, RoomContext, RoomLogger, SnapshotStore } from './ports';
 import { newPlayerId, newPlayerToken, newRoomCode, newSeed } from './random';
-import { type JoinResult, Room } from './room';
+import { type JoinResult, Room, type RoomSummary } from './room';
 
 export const ROOM_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 export const ROOM_SWEEP_INTERVAL_MS = 60 * 1000;
@@ -89,6 +90,19 @@ export class RoomManager {
     await room.close();
     this.ctx.log.info({ room: code }, 'Room closed');
     return true;
+  }
+
+  list(): RoomSummary[] {
+    const now = this.ctx.now();
+    return [...this.rooms.values()].map((room) => room.summary(now));
+  }
+
+  async kick(code: RoomCode, playerId: PlayerId): Promise<boolean> {
+    const room = this.rooms.get(code);
+    if (!room) return false;
+    const kicked = await room.kickByAdmin(playerId);
+    if (kicked) this.ctx.log.info({ room: code, playerId }, 'Player kicked by an admin');
+    return kicked;
   }
 
   async sweepIdle(): Promise<RoomCode[]> {

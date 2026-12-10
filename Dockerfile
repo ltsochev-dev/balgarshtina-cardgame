@@ -19,10 +19,14 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
  && cp -r apps/web/dist /out/web
 
 FROM node:24-slim
+# pnpm build bundled the admin's custom components into dist/.adminjs; AdminJS serves that file
+# instead of running rollup when the pod starts.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
-    WEB_DIST_DIR=/app/web
+    WEB_DIST_DIR=/app/web \
+    ADMIN_JS_SKIP_BUNDLE=true \
+    ADMIN_JS_TMP_DIR=/app/dist/.adminjs
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
 USER node

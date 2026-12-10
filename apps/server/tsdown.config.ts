@@ -11,6 +11,10 @@ export default defineConfig({
   // npm dependencies stay external and load from node_modules at runtime;
   // workspace packages ship as TS source, so they are bundled into the server.
   // src/db/migrate.ts finds the migrations next to the bundle; the pod has no drizzle-kit.
-  copy: [{ from: 'src/db/migrations', to: 'dist' }],
+  // AdminJS checks that its component files exist even when it serves the prebuilt bundle.
+  copy: [
+    { from: 'src/db/migrations', to: 'dist' },
+    { from: 'src/admin/components', to: 'dist' },
+  ],
   deps: { alwaysBundle: [/^@balgarshtina\//] },
 });

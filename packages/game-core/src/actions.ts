@@ -107,12 +107,15 @@ export function startGame(turn: Turn, pool: CardPool, seed: number): Outcome {
   return undefined;
 }
 
+/** The admin may kick anyone, the host included; the host role then passes on as when the host leaves. */
 export function kick(turn: Turn, targetId: PlayerId): Outcome {
-  const { game, events } = turn;
-  const host = actingPlayer(turn);
-  if (!host) return 'PLAYER_NOT_FOUND';
-  if (!isHost(turn)) return 'NOT_HOST';
-  if (targetId === host.id) return 'CANNOT_TARGET_SELF';
+  const { game, events, actor } = turn;
+  if (actor.kind !== 'admin') {
+    const host = actingPlayer(turn);
+    if (!host) return 'PLAYER_NOT_FOUND';
+    if (!isHost(turn)) return 'NOT_HOST';
+    if (targetId === host.id) return 'CANNOT_TARGET_SELF';
+  }
   if (!findPlayer(game, targetId)) return 'PLAYER_NOT_FOUND';
   removePlayer(game, events, targetId, 'playerKicked');
   return undefined;

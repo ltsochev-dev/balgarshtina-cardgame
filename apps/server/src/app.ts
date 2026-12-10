@@ -8,6 +8,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { registerAdmin } from './admin';
 import { PostgresCardRequests } from './cards/card-requests';
 import { CardCatalog } from './cards/catalog';
 import { createDatabase } from './db/client';
@@ -100,6 +101,19 @@ export async function buildApp(env: Env) {
     requests: new PostgresCardRequests(database.db, cardCatalog),
   });
   registerGateway(app, { manager, heartbeat });
+
+  if (env.ADMIN_COOKIE_SECRET) {
+    await registerAdmin(app, {
+      databaseUrl: env.DATABASE_URL,
+      cookieSecret: env.ADMIN_COOKIE_SECRET,
+      db: database.db,
+      manager,
+      reloadCatalog: () => cardCatalog.reload(),
+      watchComponents: env.NODE_ENV === 'development',
+    });
+  } else {
+    app.log.info('ADMIN_COOKIE_SECRET is not set; /admin is off');
+  }
 
   const webRoot = env.WEB_DIST_DIR ?? DEFAULT_WEB_DIST_DIR;
   if (hasWebClient(webRoot)) {

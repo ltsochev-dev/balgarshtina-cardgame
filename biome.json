@@ -41,5 +41,13 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/server/src/admin/components/**"],
+      "javascript": {
+        "jsxRuntime": "reactClassic"
+      }
+    }
+  ]
 }

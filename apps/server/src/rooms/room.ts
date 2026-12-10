@@ -1,5 +1,7 @@
 import {
+  type Actor,
   apply,
+  byAdmin,
   byPlayer,
   createGame,
   type GameAction,
@@ -14,6 +16,7 @@ import {
   encodeServerMessage,
   type GameEvent,
   type Locale,
+  type Phase,
   type PlayerId,
   parseClientMessage,
   type RequestId,
@@ -30,6 +33,15 @@ import { SnapshotWriter } from './snapshot-writer';
 export type JoinResult =
   | { ok: true; playerId: PlayerId; playerToken: string }
   | { ok: false; error: ErrorCode };
+
+export interface RoomSummary {
+  code: RoomCode;
+  phase: Phase;
+  locale: Locale;
+  players: { id: PlayerId; nickname: string; score: number; online: boolean; isHost: boolean }[];
+  connectedCount: number;
+  idleForMs: number;
+}
 
 export interface CreatedRoom {
   room: Room;
@@ -140,6 +152,34 @@ export class Room {
     };
   }
 
+  summary(now: number): RoomSummary {
+    return {
+      code: this.code,
+      phase: this.game.phase,
+      locale: this.game.settings.locale,
+      players: this.game.players.map((player) => ({
+        id: player.id,
+        nickname: player.nickname,
+        score: player.score,
+        online: player.online,
+        isHost: player.id === this.game.hostId,
+      })),
+      connectedCount: this.sockets.size,
+      idleForMs: this.idleFor(now),
+    };
+  }
+
+  /** Kicks a player on an admin's behalf; false when the room is closed or the player is gone. */
+  kickByAdmin(playerId: PlayerId): Promise<boolean> {
+    return this.enqueue(() => {
+      if (this.closed) return false;
+      const result = this.applyBy(byAdmin, { type: 'kick', playerId });
+      if (!result.ok) return false;
+      this.commit(result.state, result.events);
+      return true;
+    });
+  }
+
   join(nickname: string): Promise<JoinResult> {
     return this.enqueue((): JoinResult => {
       if (this.closed) return { ok: false, error: 'ROOM_NOT_FOUND' };
@@ -248,7 +288,11 @@ export class Room {
   }
 
   private applyAs(playerId: PlayerId, action: GameAction) {
-    return apply(this.game, { ...action, by: byPlayer(playerId) });
+    return this.applyBy(byPlayer(playerId), action);
+  }
+
+  private applyBy(actor: Actor, action: GameAction) {
+    return apply(this.game, { ...action, by: actor });
   }
 
   private applyAndCommit(playerId: PlayerId, action: GameAction): void {

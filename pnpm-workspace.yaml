@@ -3,3 +3,21 @@ packages:
   - packages/*
 onlyBuiltDependencies:
   - esbuild
+
+# @adminjs/design-system pins @tiptap/core 2.1.13, but its starter kit's extensions float to newer 2.x
+# releases that need a newer core, which breaks importing AdminJS. Keep every tiptap package at 2.1.13.
+overrides:
+  "@tiptap/extension-blockquote": 2.1.13
+  "@tiptap/extension-bold": 2.1.13
+  "@tiptap/extension-bullet-list": 2.1.13
+  "@tiptap/extension-code-block": 2.1.13
+  "@tiptap/extension-dropcursor": 2.1.13
+  "@tiptap/extension-gapcursor": 2.1.13
+  "@tiptap/extension-hard-break": 2.1.13
+  "@tiptap/extension-history": 2.1.13
+  "@tiptap/extension-horizontal-rule": 2.1.13
+  "@tiptap/extension-italic": 2.1.13
+  "@tiptap/extension-list-item": 2.1.13
+  "@tiptap/extension-ordered-list": 2.1.13
+  "@tiptap/extension-paragraph": 2.1.13
+  "@tiptap/extension-strike": 2.1.13

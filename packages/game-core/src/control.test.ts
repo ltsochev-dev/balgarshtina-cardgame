@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byTimer } from './actor';
+import { byAdmin, byTimer } from './actor';
 import {
   currentRound,
   expectCardsConserved,
@@ -103,6 +103,20 @@ describe('kick and leave', () => {
     expect(rejects(state, { type: 'kick', playerId: 'p0' }, 'p0')).toBe('CANNOT_TARGET_SELF');
     expect(rejects(state, { type: 'kick', playerId: 'ghost' }, 'p0')).toBe('PLAYER_NOT_FOUND');
     expect(rejects(state, { type: 'leave' }, 'ghost')).toBe('PLAYER_NOT_FOUND');
+  });
+
+  it('lets the admin kick anyone, the host included, and nothing else', () => {
+    const { state, events } = ok(lobby(3), { type: 'kick', playerId: 'p0' }, byAdmin);
+    expect(state.players.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(events).toEqual([
+      { type: 'playerKicked', playerId: 'p0' },
+      { type: 'hostChanged', playerId: 'p1' },
+    ]);
+    expect(rejects(lobby(3), { type: 'kick', playerId: 'ghost' }, byAdmin)).toBe(
+      'PLAYER_NOT_FOUND',
+    );
+    expect(rejects(started(3), { type: 'skipRound' }, byAdmin)).toBe('NOT_ALLOWED');
+    expect(rejects(lobby(3), { type: 'leave' }, byAdmin)).toBe('NOT_ALLOWED');
   });
 
   it('removes the player in the lobby', () => {

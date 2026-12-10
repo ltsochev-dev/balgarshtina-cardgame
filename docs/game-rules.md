@@ -60,8 +60,9 @@ lobby → submitting → judging → roundResult → submitting → … → game
 | { type: 'startGame'; pool: CardPool; seed: number }       // replaces the client's startGame
 ```
 
-**Who sent it (`by`):** an `Actor`, either `{ kind: 'player', playerId }` (`byPlayer(id)`) or `{ kind: 'timer' }` (`byTimer`).
+**Who sent it (`by`):** an `Actor`: `{ kind: 'player', playerId }` (`byPlayer(id)`), `{ kind: 'timer' }` (`byTimer`) or `{ kind: 'admin' }` (`byAdmin`).
 The timer may only send `skipPlayer`, `skipRound` and `nextRound`; anything else gets `NOT_ALLOWED`. No timers exist in the MVP, but this is how they will plug in.
+The admin (the "Игри на живо" page in AdminJS) may only send `kick`, and may kick anyone, the host included; the host role then passes on as when the host leaves.
 
 Validation is always: right phase, right role, the player is in this round, the player holds the cards, `cardIds.length === prompt.pick`.
 

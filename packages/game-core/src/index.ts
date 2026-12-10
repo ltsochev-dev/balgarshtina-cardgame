@@ -1,4 +1,4 @@
-export { byPlayer, byTimer } from './actor';
+export { byAdmin, byPlayer, byTimer } from './actor';
 export { extraDraw } from './decks';
 export { type CreateGameOptions, createGame } from './game';
 export { apply } from './reducer';

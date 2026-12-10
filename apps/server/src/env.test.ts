@@ -16,4 +16,12 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ DATABASE_URL: 'mysql://u:p@localhost/db' })).toThrow();
     expect(() => loadEnv({ DATABASE_URL: 'not a url' })).toThrow();
   });
+
+  it('takes an admin cookie secret only if it is at least 32 characters', () => {
+    const DATABASE_URL = 'postgres://u:p@localhost:5432/db';
+    expect(loadEnv({ DATABASE_URL }).ADMIN_COOKIE_SECRET).toBeUndefined();
+    expect(() => loadEnv({ DATABASE_URL, ADMIN_COOKIE_SECRET: 'short' })).toThrow();
+    const secret = 'x'.repeat(32);
+    expect(loadEnv({ DATABASE_URL, ADMIN_COOKIE_SECRET: secret }).ADMIN_COOKIE_SECRET).toBe(secret);
+  });
 });

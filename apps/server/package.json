@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
-    "build": "tsdown",
+    "build": "tsdown && pnpm admin:bundle",
+    "admin:bundle": "NODE_ENV=production ADMIN_JS_TMP_DIR=dist/.adminjs tsx src/admin/bundle.ts",
     "start": "node dist/index.js",
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . && tsc -p src/admin/components",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -15,10 +16,13 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@adminjs/fastify": "^4.2.0",
+    "@adminjs/sql": "^2.2.6",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
     "@node-rs/argon2": "^2.2.2",
+    "adminjs": "^7.8.17",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "fastify-type-provider-zod": "^7.0.0",
@@ -26,9 +30,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@adminjs/design-system": "^4.1.1",
     "@balgarshtina/game-core": "workspace:*",
     "@balgarshtina/protocol": "workspace:*",
     "@types/pg": "^8.23.1",
+    "@types/react": "^18.3.32",
     "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
     "tsdown": "^0.23.9"

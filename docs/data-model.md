@@ -104,8 +104,9 @@ card_requests                         -- cards players suggest; an admin approve
 Suggestions live in their own table, not in `cards` with a status: `CardCatalog` loads every active card, so an unreviewed card must not be one row flag away from a game.
 `PostgresCardRequests` (`cards/card-requests.ts`) refuses a suggestion whose `match_key` matches an active card (`CardCatalog.hasCard`) or another suggestion (the unique index).
 
-**Approval (with the admin, not built yet):** the admin can edit the text, picks a pack (or names a new one) and `draw`, and confirms `nsfw`. One transaction inserts the `cards` row,
-sets `card_id`, `status`, `reviewed_by` and `reviewed_at`; then `cardCatalog.reload()`. Rejecting sets `status` and an optional `review_note`.
+**Approval** (`admin/card-request-review.ts`): the admin can edit the text, picks an existing pack and `draw`, and confirms `nsfw` (a new pack is created under Packs first). One transaction locks the row, checks it is still `pending`,
+inserts the `cards` row (with `pick` counted from the blanks) and sets `card_id`, `status`, `nsfw`, `reviewed_by` and `reviewed_at`; then `cardCatalog.reload()`.
+The suggestion keeps the text the player wrote: rewriting it would also mean a new `match_key`, which could collide with another suggestion. Rejecting sets `status` and an optional `review_note`.
 Suggestions are Bulgarian only for now: `cards.text` is the Bulgarian text, so a card suggested in English would have nothing to put there.
 
 ## Admin
@@ -147,12 +148,26 @@ plays         round_id, player, card_ids int[], won boolean    -- an ordered arr
 
 ## AdminJS setup notes
 
-- `@adminjs/fastify` `buildAuthenticatedRouter` checks logins against `admin_users`.
-- Resources: Packs, Cards and Card requests (under "Content"; card requests open filtered to `pending`, with Approve and Reject actions), Admin users, and Games / Rounds / Plays as read-only lists (under "History").
-- The new, edit and delete actions on cards have an `after` hook that calls `cardCatalog.reload()`.
-- A custom AdminJS page reads `RoomManager` directly (same process): it lists live rooms (code, players, phase, age) with close-room and kick buttons.
-- **Bundle AdminJS's frontend during the Docker build**, not when the app starts: on a small VPS, startup bundling is slow and uses a lot of memory.
+Code: `apps/server/src/admin/` (`index.ts` registers it, `resources.ts` holds the resources and hooks, `components/` the React components).
+
+- `@adminjs/fastify` `buildAuthenticatedRouter` checks logins against `admin_users` (`authenticate.ts`: email lower-cased, argon2 verify; an unknown email costs a verify too, so timing does not reveal which emails exist).
+  It runs in its own Fastify plugin scope, so its cookie, session, form-body and multipart parsers stay away from `/api`. `/admin` is only served when `ADMIN_COOKIE_SECRET` is set.
+- `@adminjs/sql` reads the tables with its own small knex pool (`pg` underneath), closed with the app. AdminJS marks every NOT NULL column required, so columns with a default are set `isRequired: false`.
+- Resources, under "Съдържание": Packs, Cards, Card translations (`card_locales`), Pack translations (`pack_locales`) and Card requests; under "Достъп": Admin users. `room_snapshots` is not exposed.
+  Games / Rounds / Plays come with game history.
+- **Cards:** a `before` hook on new and edit normalizes the text (`normalizeCardText`), derives `pick` from the blanks (so it is not on the form), forces `draw` to 0 for responses and checks prompts have 1–3 blanks (`card-fields.ts`).
+  A new card is active unless the form explicitly unticks it. **Card translations** must have as many blanks as the card's `pick`.
+- The new, edit and delete actions on packs, cards and both translation tables have an `after` hook that calls `cardCatalog.reload()`; a failed reload is logged and the edit still succeeds.
+- **Packs** with cards cannot be deleted (the foreign key is `RESTRICT`); the admin gets a message to deactivate cards instead. Bulk delete is off for packs.
+- **Card requests** open filtered to `pending`, oldest first. New and edit are off; Approve and Reject are record actions with a custom form (`ReviewCardRequest.tsx`), available only while the row is `pending`.
+- **Admin users:** `password_hash` is hidden; a virtual `password` field is hashed with argon2 on save (at least 12 characters; empty on edit keeps the old one). Emails are lower-cased. An admin cannot delete their own account; bulk delete is off.
+- The **"Игри на живо"** page (`LiveRooms.tsx`, also shown on the dashboard) reads `RoomManager` directly (same process) and refreshes every 10 seconds: code, phase, players (online, host, score) and time without a connection, with close-room and kick buttons.
+  Kicking uses the reducer's `kick` with `by: byAdmin`, so it goes through the room's queue like any action.
+- UI copy is Bulgarian where we set it (menu, labels, our forms and messages); AdminJS's built-in chrome (List, Filter, Save…) stays English.
+- **AdminJS's frontend is bundled during the build**, not when the app starts (see [deployment.md](deployment.md)): on a small VPS, startup bundling is slow and uses a lot of memory.
 - AdminJS is ESM-only: the server package is `"type": "module"`. tsdown keeps AdminJS external (loaded from `node_modules`), so bundling the server does not touch it.
+- AdminJS 7 runs its own React 18 in the browser; the components are type-checked with `@types/react` 18 by their own `tsconfig.json` (the server's `tsc` skips them).
+  `pnpm-workspace.yaml` pins the `@tiptap/extension-*` packages to 2.1.13: `@adminjs/design-system` pins `@tiptap/core` 2.1.13, and newer extensions fail to import against it.
 - **Bulk import:** `pnpm --filter @balgarshtina/server db:seed` runs migrations, then inserts the pack `base` (`Основно тесте`) from `src/db/seed/legacy-cards.json` in one transaction. Use the admin for editing afterwards.
   If a pack with that slug already exists the seeder changes nothing, so it is safe to rerun and never overwrites admin edits.
   The JSON keeps the format of the old cards-server (`questionCards` with `value`/`words`, `playerCards` with `value`) plus an optional `nsfw` flag; `db/seed/legacy-cards.ts` converts it:

@@ -8,6 +8,8 @@ const envSchema = z.object({
   TRUST_PROXY: z.stringbool().default(false),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   WEB_DIST_DIR: z.string().min(1).optional(),
+  /** Signs the admin session cookie. Without it /admin is not served. */
+  ADMIN_COOKIE_SECRET: z.string().min(32).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

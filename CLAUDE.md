@@ -3,18 +3,19 @@
 A browser game in the style of Cards Against Humanity, with our own cards (Bulgarian first, English later).
 Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
 
-**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room and pack routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms save to `room_snapshots` through `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`), so they survive a restart. Cards come from `CardCatalog` (`cards/catalog.ts`), which loads every active card into memory at startup and also builds the `GET /api/packs` list per locale; `db:seed` imports the starter pack `base` from `db/seed/legacy-cards.json`. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, card_requests, admin_users, room_snapshots) and its migrations exist. `buildApp` opens the `pg` pool, applies pending migrations, loads the card catalog before restoring rooms, and closes the pool on shutdown. `apps/web` is the React client: home, create (packs + 18+), join by link or code, lobby, and the playing, judging and game-over screens, without Motion animations yet. Players can suggest cards from a modal on every screen (`POST /api/card-requests` → `card_requests`, rate-limited); approving them comes with the admin. The server serves its build at `/`. Next: play-test fixes and animations, then admin.
+**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room and pack routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms save to `room_snapshots` through `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`), so they survive a restart. Cards come from `CardCatalog` (`cards/catalog.ts`), which loads every active card into memory at startup and also builds the `GET /api/packs` list per locale; `db:seed` imports the starter pack `base` from `db/seed/legacy-cards.json`. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, card_requests, admin_users, room_snapshots) and its migrations exist. `buildApp` opens the `pg` pool, applies pending migrations, loads the card catalog before restoring rooms, and closes the pool on shutdown. `apps/web` is the React client: home, create (packs + 18+), join by link or code, lobby, and the playing, judging and game-over screens, without Motion animations yet. Players can suggest cards from a modal on every screen (`POST /api/card-requests` → `card_requests`, rate-limited). The server serves its build at `/`.
+AdminJS at `/admin` (`admin/`, on when `ADMIN_COOKIE_SECRET` is set) edits packs, cards, translations and admin users, approves or rejects suggestions, and shows live rooms with close and kick (`byAdmin`); card edits reload the catalog. Next: play-test fixes and animations, then game history.
 
 ## Commands
 
 ```
 pnpm install
-cp apps/server/.env.example apps/server/.env   # DATABASE_URL points at the compose Postgres
+cp apps/server/.env.example apps/server/.env   # DATABASE_URL points at the compose Postgres; set ADMIN_COOKIE_SECRET for /admin
 docker compose up -d   # Postgres 18 on :5432 (user/password/db: balgarshtina), data in a named volume
 pnpm dev          # server (tsx watch, :3000) and web (Vite, :5173, proxies /api and /ws to :3000); open :5173
 pnpm share        # while pnpm dev runs: Cloudflare quick tunnel to :5173, prints a public trycloudflare.com URL (needs cloudflared)
 docker build -t balgarshtina .   # production image: server + web build, runs migrations at startup (see docs/deployment.md)
-pnpm build        # Vite builds apps/web/dist, then tsdown bundles apps/server into dist/index.js (it serves the web build)
+pnpm build        # Vite builds apps/web/dist, tsdown bundles apps/server into dist/index.js (it serves the web build), then the admin's components into dist/.adminjs
 pnpm typecheck    # tsc --noEmit in every package
 pnpm test         # vitest, all projects (server tests need the compose Postgres)
 pnpm lint         # biome check; pnpm format to fix
@@ -53,7 +54,7 @@ TypeScript everywhere, Node 24 LTS, pnpm workspaces.
 ## Repo layout
 
 ```
-apps/server/          Fastify: http/, ws/, rooms/, admin/, db/ (Drizzle schema + migrations), cards/catalog.ts
+apps/server/          Fastify: http/, ws/, rooms/, admin/ (AdminJS; components/ are its React 18 components), db/ (Drizzle schema + migrations), cards/catalog.ts
 apps/web/             React client (Vite): lib/ (pure helpers), game/ (socket + store), components/, screens/
 packages/game-core/   pure rules: apply(state, action), viewFor(state, playerId), rng, deck logic + tests
 packages/protocol/    zod schemas shared by server and client: messages, actions, player views

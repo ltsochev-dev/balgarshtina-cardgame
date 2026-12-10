@@ -53,7 +53,9 @@ manager.get(code)?.connect(token, socket); // → Connection | null             
 connection.receive(raw); // every socket message, unparsed
 connection.disconnect(); // the socket's close event
 manager.restore() / start() / shutdown(); // server start and SIGTERM
-manager.closeRoom(code); // admin
+manager.closeRoom(code); // admin: close a room for everyone (sockets 4005)
+manager.list(); // admin: RoomSummary per room (code, phase, players, connected sockets, idle time)
+manager.kick(code, playerId); // admin: a `kick` with `by: byAdmin`, through the room's queue
 ```
 
 - **Everything goes through the room's queue:** `join`, `connect`, `receive`, `disconnect` and `close` each run one at a time, so the room has one writer.
@@ -74,7 +76,7 @@ manager.closeRoom(code); // admin
 ## Cards in memory
 
 `cards/catalog.ts` loads all active cards from Postgres when the server starts. Dealing a card never touches the database.
-When an admin creates, edits or deletes a card, AdminJS's `after` hooks call `cardCatalog.reload()` directly (same process).
+When an admin creates, edits or deletes a card, pack or translation, or approves a suggestion, AdminJS's `after` hooks call `cardCatalog.reload()` directly (same process).
 A running game keeps its own shuffled copy of the card IDs, so admin edits don't affect it.
 
 `CardCatalog` implements the rooms' `CardSource` port. For each locale it keeps the cards that have text in that locale (Bulgarian is `cards.text`, others come from `card_locales`, with no fallback).

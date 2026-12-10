@@ -18,6 +18,7 @@ export default defineConfig({
     allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': serverUrl,
+      '/admin': serverUrl,
       '/healthz': serverUrl,
       '/ws': { target: serverUrl, ws: true },
     },

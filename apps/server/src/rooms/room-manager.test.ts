@@ -95,6 +95,41 @@ describe('RoomManager', () => {
     expect(await manager.closeRoom(code)).toBe(false);
   });
 
+  it('lists rooms with their players for the admin', async () => {
+    const { manager, clock } = harness();
+    const { code, playerToken, playerId } = manager.create({ nickname: 'Иван', locale: 'bg' });
+    await manager.join(code, 'Мария');
+    await manager.get(code)?.connect(playerToken, new FakeSocket());
+    clock.now += 500;
+    expect(manager.list()).toEqual([
+      {
+        code,
+        phase: 'lobby',
+        locale: 'bg',
+        players: [
+          { id: playerId, nickname: 'Иван', score: 0, online: true, isHost: true },
+          { id: expect.any(String), nickname: 'Мария', score: 0, online: false, isHost: false },
+        ],
+        connectedCount: 1,
+        idleForMs: 0,
+      },
+    ]);
+  });
+
+  it('kicks any player, the host included, on an admin request', async () => {
+    const { manager } = harness();
+    const { code, playerToken, playerId } = manager.create({ nickname: 'Иван', locale: 'bg' });
+    const joined = await manager.join(code, 'Мария');
+    const socket = new FakeSocket();
+    await manager.get(code)?.connect(playerToken, socket);
+    expect(await manager.kick(code, playerId)).toBe(true);
+    expect(socket.closedWith?.code).toBe(WS_CLOSE.KICKED);
+    const [room] = manager.list();
+    expect(room?.players).toEqual([expect.objectContaining({ nickname: 'Мария', isHost: true })]);
+    expect(joined.ok && (await manager.kick('QQQQ', joined.playerId))).toBe(false);
+    expect(await manager.kick(code, playerId)).toBe(false);
+  });
+
   it('restores saved rooms with everyone offline and the same tokens', async () => {
     const first = harness();
     const { code, playerToken } = first.manager.create({ nickname: 'Иван', locale: 'bg' });

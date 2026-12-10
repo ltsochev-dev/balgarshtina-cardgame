@@ -68,7 +68,7 @@ export interface GameState {
   gameOver: GameOver | null;
 }
 
-export type Actor = { kind: 'player'; playerId: PlayerId } | { kind: 'timer' };
+export type Actor = { kind: 'player'; playerId: PlayerId } | { kind: 'timer' } | { kind: 'admin' };
 
 export type ServerAction =
   | { type: 'playerJoined'; nickname: string }
