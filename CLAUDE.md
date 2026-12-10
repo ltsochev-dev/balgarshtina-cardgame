@@ -9,6 +9,8 @@ Friends play together on PCs and phones in real time over WebSockets. A native a
 
 ```
 pnpm install
+cp apps/server/.env.example apps/server/.env   # DATABASE_URL points at the compose Postgres
+docker compose up -d   # Postgres 18 on :5432 (user/password/db: balgarshtina), data in a named volume
 pnpm dev          # server with tsx watch on :3000
 pnpm build        # tsdown bundles apps/server into dist/index.js
 pnpm typecheck    # tsc --noEmit in every package

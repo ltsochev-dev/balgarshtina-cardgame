@@ -23,6 +23,12 @@ Several replicas only become possible with room routing (see [architecture.md](a
 - Run Drizzle migrations (`drizzle-kit migrate`, or the migrator at startup) before the server starts listening.
 - Healthcheck route: `GET /healthz`.
 
+## Local development
+
+`compose.yaml` runs `postgres:18.1-alpine` on port 5432 with fixed credentials (`balgarshtina` / `balgarshtina`, database `balgarshtina`), so `apps/server/.env.example` works as is.
+Data lives in the `postgres-data` volume and survives `docker compose down`; `docker compose down -v` wipes it.
+`pnpm dev` loads `apps/server/.env` with Node's `--env-file-if-exists`. In production the variables come from the pod's environment.
+
 ## Operations
 
 - **Memory:** k3s itself uses ~500 MB, and the app is expected to use ~150–250 MB including AdminJS.
