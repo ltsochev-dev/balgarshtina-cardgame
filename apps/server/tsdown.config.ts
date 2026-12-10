@@ -10,5 +10,7 @@ export default defineConfig({
   fixedExtension: false, // package is "type": "module", so plain .js
   // npm dependencies stay external and load from node_modules at runtime;
   // workspace packages ship as TS source, so they are bundled into the server.
+  // src/db/migrate.ts finds the migrations next to the bundle; the pod has no drizzle-kit.
+  copy: [{ from: 'src/db/migrations', to: 'dist' }],
   deps: { alwaysBundle: [/^@balgarshtina\//] },
 });

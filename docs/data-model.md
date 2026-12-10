@@ -17,6 +17,7 @@ pnpm --filter @balgarshtina/server db:migrate                          # apply p
 pnpm --filter @balgarshtina/server db:studio                           # browse the data
 ```
 
+The server applies pending migrations itself at startup (see [deployment.md](deployment.md)); `db:migrate` is for applying them by hand without starting the server.
 `drizzle.config.ts` loads `apps/server/.env` if present. Never edit an applied migration; generate a new one.
 Unless noted, columns with a default are also `NOT NULL`. `cards.pack_id` is `ON DELETE RESTRICT` (retire cards and packs instead of deleting them); translations cascade with their card or pack.
 

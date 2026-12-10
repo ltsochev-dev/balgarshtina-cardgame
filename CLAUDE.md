@@ -3,7 +3,7 @@
 A browser game in the style of Cards Against Humanity, with our own cards (Bulgarian first, English later).
 Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
 
-**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms use `MemorySnapshotStore` and a placeholder card source (`cards/placeholder-card-source.ts`) until the database lands. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, admin_users, room_snapshots) and its first migration exist; nothing reads them yet. Next: the card catalog and a Postgres `SnapshotStore`, then admin.
+**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms use `MemorySnapshotStore` and a placeholder card source (`cards/placeholder-card-source.ts`) until the database lands. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, admin_users, room_snapshots) and its first migration exist. `buildApp` opens the `pg` pool, applies pending migrations before restoring rooms, and closes the pool on shutdown; nothing queries the tables yet. Next: the card catalog and a Postgres `SnapshotStore`, then admin.
 
 ## Commands
 
@@ -14,7 +14,7 @@ docker compose up -d   # Postgres 18 on :5432 (user/password/db: balgarshtina), 
 pnpm dev          # server with tsx watch on :3000
 pnpm build        # tsdown bundles apps/server into dist/index.js
 pnpm typecheck    # tsc --noEmit in every package
-pnpm test         # vitest, all projects
+pnpm test         # vitest, all projects (server tests need the compose Postgres)
 pnpm lint         # biome check; pnpm format to fix
 pnpm --filter @balgarshtina/server db:generate   # after editing src/db/schema.ts: writes a SQL migration
 pnpm --filter @balgarshtina/server db:migrate    # applies pending migrations to DATABASE_URL

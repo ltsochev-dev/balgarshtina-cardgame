@@ -8,6 +8,8 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import { PlaceholderCardSource } from './cards/placeholder-card-source';
+import { createDatabase } from './db/client';
+import { runMigrations } from './db/migrate';
 import type { Env } from './env';
 import { registerErrorHandler } from './http/errors';
 import { roomRoutes } from './http/rooms';
@@ -41,6 +43,17 @@ export async function buildApp(env: Env) {
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandler(app);
 
+  const database = createDatabase(env.DATABASE_URL, (err) =>
+    app.log.error({ err }, 'idle database connection failed'),
+  );
+  try {
+    await runMigrations(database.db);
+  } catch (err) {
+    await database.close();
+    throw err;
+  }
+  app.log.info('database migrations are up to date');
+
   const manager = new RoomManager({
     cards: new PlaceholderCardSource(),
     store: new MemorySnapshotStore(),
@@ -53,6 +66,7 @@ export async function buildApp(env: Env) {
   app.addHook('onClose', async () => {
     heartbeat.stop();
     await manager.shutdown();
+    await database.close();
   });
 
   await app.register(rateLimit, { global: false });
