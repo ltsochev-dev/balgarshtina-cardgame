@@ -80,15 +80,15 @@ The image serves the client at `/`, the API at `/api`, WebSockets at `/ws` and t
 
 ## Documentation
 
-| Topic                                         | Doc                                          |
-| --------------------------------------------- | -------------------------------------------- |
-| System design, layers, rooms, scaling path    | [docs/architecture.md](docs/architecture.md) |
+| Topic                                          | Doc                                          |
+| ---------------------------------------------- | -------------------------------------------- |
+| System design, layers, rooms, scaling path     | [docs/architecture.md](docs/architecture.md) |
 | Game rules and how `game-core` implements them | [docs/game-rules.md](docs/game-rules.md)     |
-| Database schema and the admin                 | [docs/data-model.md](docs/data-model.md)     |
-| HTTP routes and the WebSocket protocol        | [docs/protocol.md](docs/protocol.md)         |
-| UI mockups, visual style, animations          | [docs/ui.md](docs/ui.md)                     |
-| Docker, k3s, Neon                             | [docs/deployment.md](docs/deployment.md)     |
-| Why things are the way they are               | [docs/decisions.md](docs/decisions.md)       |
+| Database schema and the admin                  | [docs/data-model.md](docs/data-model.md)     |
+| HTTP routes and the WebSocket protocol         | [docs/protocol.md](docs/protocol.md)         |
+| UI mockups, visual style, animations           | [docs/ui.md](docs/ui.md)                     |
+| Docker, k3s, Neon                              | [docs/deployment.md](docs/deployment.md)     |
+| Why things are the way they are                | [docs/decisions.md](docs/decisions.md)       |
 
 ## Conventions
 
