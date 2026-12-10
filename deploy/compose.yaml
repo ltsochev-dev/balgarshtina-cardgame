@@ -4,6 +4,10 @@ services:
   app:
     image: ghcr.io/ltsochev-dev/balgarshtina-cardgame:${IMAGE_TAG:?set IMAGE_TAG in .env}
     env_file: app.env
+    networks:
+      default:
+      proxy:
+        aliases: [balgarshtina]
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
     restart: unless-stopped
@@ -19,3 +23,8 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-krisivpc}

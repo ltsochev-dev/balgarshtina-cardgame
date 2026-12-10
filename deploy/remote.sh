@@ -13,7 +13,8 @@ case "${1:-}" in
       '' | *[!A-Za-z0-9._-]*) echo "usage: deploy <image tag>" >&2; exit 2 ;;
     esac
     IMAGE_TAG="$tag" docker compose pull app
-    printf 'IMAGE_TAG=%s\n' "$tag" > .env
+    { grep -v '^IMAGE_TAG=' .env 2>/dev/null || true; printf 'IMAGE_TAG=%s\n' "$tag"; } > .env.next
+    mv .env.next .env
     docker compose up -d --wait --wait-timeout 120 app || { docker compose logs --tail 100 app; exit 1; }
     echo "deployed $tag"
     ;;

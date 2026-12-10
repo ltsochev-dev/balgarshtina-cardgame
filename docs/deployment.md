@@ -30,7 +30,9 @@ Compose stops the old container before starting the new one, which is the same o
   compose.yaml   copied from deploy/
   remote.sh      copied from deploy/, chmod +x
   app.env        from deploy/app.env.example, filled in (chmod 600)
-  .env           IMAGE_TAG=sha-…   written by remote.sh on every deploy; compose reads it, so a plain `docker compose up -d` keeps the deployed tag
+  .env           variables for compose.yaml itself (not the container): IMAGE_TAG=sha-…, which remote.sh rewrites on every deploy
+                 (other lines are kept), so a plain `docker compose up -d` keeps the deployed tag; optional PROXY_NETWORK, the reverse proxy's
+                 Docker network (default krisivpc, the one NPM is on); optional APP_PORT (default 3000, published on 127.0.0.1 only, for curl from the host)
 ```
 
 The GHCR package is public, so the server pulls without `docker login`.
@@ -54,7 +56,11 @@ ssh-keyscan -p 22 your.server > known_hosts                         # verify the
 **GitHub:** create an environment `production` (Settings → Environments) with the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (the private `deploy_key`), `DEPLOY_KNOWN_HOSTS` (the `known_hosts` above) and optionally `DEPLOY_PORT`.
 Add required reviewers to the environment if deploys should wait for approval.
 
-**nginx** must pass the WebSocket upgrade on `/ws` and the client's address (with `TRUST_PROXY=true` in `app.env`):
+**Nginx Proxy Manager** (the server's reverse proxy, itself a container): the app joins NPM's network (`PROXY_NETWORK`) under the alias `balgarshtina`.
+Proxy host: scheme `http`, forward hostname `balgarshtina`, port `3000` (the container's port, not `APP_PORT`), **Websockets Support** on; SSL tab: Let's Encrypt, Force SSL.
+Container names resolve only between containers on a shared network, never from the host: to test from the host, `curl http://127.0.0.1:$APP_PORT/healthz`.
+
+**Plain nginx on the host** instead must pass the WebSocket upgrade on `/ws` and the client's address (with `TRUST_PROXY=true` in `app.env`):
 
 ```nginx
 location / {
