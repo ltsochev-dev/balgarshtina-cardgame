@@ -125,6 +125,8 @@ There are no turn timers in the MVP; it's a game among friends. Games can't get 
 - the host role passing to someone else when the host leaves
 - the server's idle-room cleanup (~30 minutes with nobody connected)
 
+One client-side exception: on the result screen the judge's client counts down 10 seconds on "Следващ рунд" and then sends `nextRound` as the judge. If the judge is offline, the host starts the next round by hand.
+
 Later, optional per-room timers (off / 60s / 90s) send exactly the same `skipPlayer` / `skipRound` / `nextRound` actions with `by: byTimer`. The rules don't change.
 
 ## Randomness

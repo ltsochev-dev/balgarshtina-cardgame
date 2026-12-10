@@ -6,7 +6,7 @@ import type {
   SubmissionView,
 } from '@balgarshtina/protocol';
 import { AnimatePresence, motion } from 'motion/react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { CardBack, PromptCard, ResponseFace } from '@/components/Cards';
 import { Button } from '@/components/ui/button';
 import { sendAction } from '@/game/store';
@@ -16,6 +16,8 @@ import { cn } from '@/lib/utils';
 import { ActionBar, PhaseBody, RoundHeading } from './RoundHeading';
 
 const FAN_OUT_DELAY = 0.35;
+
+const AUTO_NEXT_ROUND_SECONDS = 10;
 
 const CARD_SIZE =
   'w-full [--card-h:clamp(7.5rem,24dvh,12rem)] md:w-[clamp(8.5rem,22dvh,11.25rem)] md:[--card-h:clamp(9rem,30dvh,14.5rem)]';
@@ -159,6 +161,34 @@ function SubmissionCard({
   );
 }
 
+function NextRoundButton({ autoAdvance }: { autoAdvance: boolean }) {
+  const [secondsLeft, setSecondsLeft] = useState(AUTO_NEXT_ROUND_SECONDS);
+
+  useEffect(() => {
+    if (!autoAdvance) return;
+    const deadline = Date.now() + AUTO_NEXT_ROUND_SECONDS * 1000;
+    const timer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left === 0) {
+        clearInterval(timer);
+        sendAction({ type: 'nextRound' });
+      }
+    }, 250);
+    return () => clearInterval(timer);
+  }, [autoAdvance]);
+
+  return (
+    <Button
+      variant="outline"
+      className="flex-1 border-foreground md:flex-none"
+      onClick={() => sendAction({ type: 'nextRound' })}
+    >
+      {autoAdvance ? `Следващ рунд (${secondsLeft})` : 'Следващ рунд'}
+    </Button>
+  );
+}
+
 export function JudgingView({ view, round }: { view: PlayerView; round: RoundView }) {
   const [chosen, setChosen] = useState<SubmissionId | null>(null);
   const isJudge = round.judgeId === view.playerId;
@@ -248,15 +278,7 @@ export function JudgingView({ view, round }: { view: PlayerView; round: RoundVie
                 : 'Тази карта печели'}
           </Button>
         )}
-        {!judging && canAdvance && (
-          <Button
-            variant="outline"
-            className="flex-1 border-foreground md:flex-none"
-            onClick={() => sendAction({ type: 'nextRound' })}
-          >
-            Следващ рунд
-          </Button>
-        )}
+        {!judging && canAdvance && <NextRoundButton autoAdvance={isJudge} />}
         {!judging && !canAdvance && (
           <p className="m-0 text-sm text-muted">Чакаме {judgeName} да пусне следващия рунд.</p>
         )}
