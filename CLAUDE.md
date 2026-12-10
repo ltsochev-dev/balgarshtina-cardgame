@@ -3,7 +3,7 @@
 A browser game in the style of Cards Against Humanity, with our own cards (Bulgarian first, English later).
 Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
 
-**Status:** workspace scaffolded (`apps/server` with `/healthz`, `packages/game-core` with the seeded RNG, `packages/protocol`). Next: game-core rules, then rooms and the WebSocket gateway. Database and admin are not wired up yet.
+**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` has only `/healthz`. Next: rooms (`Room`, `RoomManager`) and the transport (`/api/rooms`, `/ws`). Database and admin are not wired up yet.
 
 ## Commands
 

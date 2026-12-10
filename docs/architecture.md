@@ -51,7 +51,7 @@ class Room {
 
   dispatch(playerId: PlayerId, action: Action, reqId?: string) {
     this.queue = this.queue.then(async () => {
-      const result = apply(this.state, { ...action, by: playerId });
+      const result = apply(this.state, { ...action, by: byPlayer(playerId) });
       if (!result.ok) return this.send(playerId, { t: 'error', id: reqId, code: result.error });
       this.state = result.state;
       void this.store.saveSnapshot(this.code, this.state); // async; must never hold up the game

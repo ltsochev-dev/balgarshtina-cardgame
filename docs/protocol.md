@@ -3,43 +3,84 @@
 All schemas are written with **zod** in `packages/protocol`, and shared by the server and the client.
 WebSocket messages are JSON. Raw `ws` through `@fastify/websocket`; no Socket.IO.
 
+| File                     | Contents                                                                                                                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `game.ts`                | Cards, `Settings`, `ClientAction`, `PlayerView`, `GameEvent`, game error codes                                                                                                   |
+| `constants.ts`           | `MIN_PLAYERS`, `DEFAULT_SETTINGS`. Also exported as `@balgarshtina/protocol/constants`, which has no zod import, so `game-core` can use it and stay free of runtime dependencies |
+| `ws.ts`                  | WebSocket path, query, close codes, client and server messages, parsers                                                                                                          |
+| `http.ts`                | HTTP request and response bodies                                                                                                                                                 |
+| `errors.ts`              | Transport error codes and the combined `ErrorCode`                                                                                                                               |
+| `room.ts`, `nickname.ts` | Room code, player token and nickname rules                                                                                                                                       |
+
 ## HTTP: things outside a room
 
 Plain request and response, easy errors, safe to retry. An invite link can check the room before opening a socket.
 
 ```
-POST /api/rooms                  { nickname, locale }  → { code: "KQZP", playerToken }   // creator becomes host
-POST /api/rooms/:code/join       { nickname }          → { playerToken }                 // errors: ROOM_NOT_FOUND, ROOM_FULL
-GET  /api/rooms/:code            → { exists, phase, playerCount }                         // for the invite page
-GET  /api/packs?locale=bg        → available packs
+POST /api/rooms              { nickname, locale } → { code, playerId, playerToken }   // creator becomes host
+POST /api/rooms/:code/join   { nickname }         → { playerId, playerToken }         // errors: ROOM_NOT_FOUND, ROOM_FULL, NICKNAME_TAKEN
+GET  /api/rooms/:code        → { exists: false } | { exists: true, phase, playerCount, maxPlayers, locale }
+GET  /api/packs?locale=bg    → { packs: [{ id, slug, name, description, nsfw, promptCount, responseCount }] }
+error body                   { code: ErrorCode, message? }
 ```
 
-`@fastify/rate-limit` applies to `POST /rooms` and `/join`.
+- `GET /api/rooms/:code` always answers 200. `maxPlayers` lets the invite page say the room is full; `locale` shows the room's language. Joining mid-game is allowed, so `phase` is only information.
+- `GET /api/packs`: `locale` defaults to `bg`. `name` and `description` are in the requested locale, and the counts are active cards that have text in that locale. Pack `id` is a string because `Settings.packIds` is `string[]`.
+- `@fastify/rate-limit` applies to `POST /rooms` and `/join`.
 
 ## WebSocket: everything inside a room
 
-Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`. A bad or missing token gets close code `4001`.
-A second connection by the same player replaces the first, which gets close code `4000 'replaced'`.
+Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 
 ```ts
-// client → server
+// client → server: the only client message
 { t: 'action', id: 'a17', action: { type: 'submit', cardIds: ['c12'] } }
 
 // server → client
-{ t: 'state', version: 42, view: PlayerView }                    // after every change: the full view for this player
+{ t: 'state', version: 42, view: PlayerView }                       // after every change: the full view for this player
 { t: 'ack',   id: 'a17' }
-{ t: 'error', id: 'a17', code: 'NOT_YOUR_TURN' }
-{ t: 'event', event: { type: 'roundWon', playerId, submission } } // one-off: animations and toasts only
+{ t: 'error', id: 'a17', code: 'WRONG_PHASE', message?: '…' }
+{ t: 'event', event: { type: 'roundWon', playerId, submissionId, cards } } // one-off: animations and toasts only
 ```
 
 - The UI **only draws from `state`**. `event` messages are optional extras.
 - Every action goes through the `game-core` reducer, including lobby actions like start, settings and kick. The action list is in [game-rules.md](game-rules.md).
-- The server sends a ping every ~25 seconds. The client reconnects with backoff and gets a fresh snapshot.
+- There is no hello, auth, app-level ping or resync message: the token is in the query, the server sends WebSocket ping frames every ~25 seconds, and every connect gets a full snapshot.
+- `id` is a client request id of 1–64 characters. A client message longer than 4096 characters is rejected before `JSON.parse`; the server also sets ws `maxPayload`.
+- `parseClientMessage` / `parseServerMessage` never throw. When a message fails the schema but has a usable `id`, the result carries it, so the server can answer `{ t: 'error', id, code: 'BAD_REQUEST' }`.
+
+### Close codes
+
+| Code                                | Meaning                                             | Client reconnects?                              |
+| ----------------------------------- | --------------------------------------------------- | ----------------------------------------------- |
+| 4000                                | Replaced: the same player opened another connection | No (two tabs would keep kicking each other off) |
+| 4001                                | Unauthorized: bad or missing token                  | No                                              |
+| 4002                                | Room not found                                      | No                                              |
+| 4003                                | Kicked                                              | No                                              |
+| 4004                                | Left (after the `leave` action)                     | No                                              |
+| 4005                                | Room closed (admin or expiry)                       | No                                              |
+| anything else (1001, 1006, 1011, …) | Network or server trouble                           | Yes, with backoff (`shouldReconnect`)           |
+
+## Error codes
+
+- **Game codes** (from `game-core`): `WRONG_PHASE`, `NOT_HOST`, `NOT_JUDGE`, `IS_JUDGE`, `PLAYER_NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_JOINED`, `NOT_IN_ROUND`, `NOT_ENOUGH_PLAYERS`, `ROOM_FULL`, `NICKNAME_TAKEN`, `INVALID_SETTINGS`, `NOT_ENOUGH_CARDS`, `CARD_NOT_IN_HAND`, `WRONG_CARD_COUNT`, `ALREADY_SUBMITTED`, `SUBMISSION_NOT_FOUND`, `ALREADY_REVEALED`, `NOT_ALL_REVEALED`, `CANNOT_TARGET_SELF`.
+- **Transport codes**: `BAD_REQUEST` (malformed WebSocket message or invalid HTTP body), `UNAUTHORIZED`, `ROOM_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL`.
+- `ErrorCode` is both sets together; they don't overlap.
+
+## Input rules
+
+- **Strictness:** client input objects reject unknown keys (the `action` envelope, every action, the settings patch, create and join bodies). Query and path schemas strip unknown keys, so cache-busting parameters don't break requests. Server messages and responses strip unknown keys, so an older client still works with a newer server.
+- **Actions:** `submit` rejects repeated card ids; `updateSettings` needs at least one setting. Ids are 1–64 characters. `packIds` are unique, at most 50.
+- **Nicknames:** normalized to NFC, whitespace runs collapsed to one space, trimmed. 1–20 characters: letters (Cyrillic included), combining marks, digits, space and `. _ ' ! ? -`, with at least one letter or digit. Emoji, control and zero-width characters and `<>` are rejected. Uniqueness in a room ignores case.
+- **Room codes:** 4 uppercase Latin letters. Input from the path, the `/ws` query and invite links is trimmed and uppercased first, so `kqzp` works.
 
 ## What `PlayerView` contains
 
-- Your own hand (card IDs and text); for everyone else, only the number of cards
-- Players: id, nickname, score, online/offline, has played, host, judge
-- Phase, round number, score limit, the prompt (text, pick)
-- Submissions: during `submitting` only a count; during `judging` `{ id, revealed, text? }` (text only once revealed); owners only after the winner is picked
-- **Never:** other players' hands, the draw piles, the RNG seed, who played an unrevealed submission
+- Your own hand (card IDs and text); for everyone else, only `handCount`
+- Players: id, nickname, score, online, isHost, isJudge, hasSubmitted, handCount
+- Phase and settings
+- `round`: number, judge, prompt (text, pick, draw), `submittedCount`, `submissions`, `mySubmission`, `winner`
+  - `submissions` is empty during `submitting`. From `judging` on, each is `{ id, revealed, cards? }`, with `cards` only once revealed. After the pick every submission has `cards` and its owner's `playerId`
+  - `mySubmission`: the cards you played this round, or `null`, so you can still see them after they leave your hand
+- `gameOver`: `{ reason: 'scoreLimit' | 'promptsExhausted' | 'notEnoughPlayers', winnerIds }` or `null`
+- **Never:** other players' hands, the draw piles, the RNG state, the text of unrevealed submissions, who played a submission before the pick
