@@ -61,6 +61,11 @@ describe('viewFor', () => {
     expect(view.players.find((p) => p.id === 'p0')).toMatchObject({ isHost: true, isJudge: true });
   });
 
+  it('marks who answers this round', () => {
+    const view = viewFor(started(3, { pool }), 'p1');
+    expect(view.players.map((p) => p.inRound)).toEqual([false, true, true]);
+  });
+
   it('shows only a count of submissions while submitting', () => {
     const view = viewFor(submitFor(started(4, { pool }), 'p1'), 'p2');
     expect(view.round?.submittedCount).toBe(1);

@@ -99,6 +99,7 @@ export const playerSummarySchema = z.object({
   online: z.boolean(),
   isHost: z.boolean(),
   isJudge: z.boolean(),
+  inRound: z.boolean(),
   hasSubmitted: z.boolean(),
   handCount: z.number().int().min(0),
 });

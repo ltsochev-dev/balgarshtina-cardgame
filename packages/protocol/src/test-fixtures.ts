@@ -13,6 +13,7 @@ export const samplePlayerView: PlayerView = {
       online: true,
       isHost: true,
       isJudge: false,
+      inRound: true,
       hasSubmitted: true,
       handCount: 6,
     },

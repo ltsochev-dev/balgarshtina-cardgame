@@ -85,7 +85,7 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 ## What `PlayerView` contains
 
 - Your own hand (card IDs and text); for everyone else, only `handCount`
-- Players: id, nickname, score, online, isHost, isJudge, hasSubmitted, handCount
+- Players: id, nickname, score, online, isHost, isJudge, inRound (answering this round: not the judge, not skipped, not joined mid-round), hasSubmitted, handCount
 - Phase and settings
 - `round`: number, judge, prompt (text, pick, draw), `submittedCount`, `submissions`, `mySubmission`, `winner`
   - `submissions` is empty during `submitting`. From `judging` on, each is `{ id, revealed, cards? }`, with `cards` only once revealed. After the pick every submission has `cards` and its owner's `playerId`

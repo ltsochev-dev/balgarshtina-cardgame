@@ -27,6 +27,7 @@ function summarize(game: GameState, player: PlayerState): PlayerSummary {
     online: player.online,
     isHost: player.id === game.hostId,
     isJudge: round?.judgeId === player.id,
+    inRound: round?.expectedPlayerIds.includes(player.id) ?? false,
     hasSubmitted: round?.submissions.some((s) => s.playerId === player.id) ?? false,
     handCount: player.hand.length,
   };
