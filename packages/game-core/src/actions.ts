@@ -8,7 +8,7 @@ import type {
   Settings,
   SubmissionId,
 } from '@balgarshtina/protocol';
-import { MIN_PLAYERS } from './constants';
+import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
 import { drawCards, hasEnoughCards, loadDecks } from './decks';
 import { resetToLobby } from './game';
 import { isMidGame, removePlayer } from './membership';
@@ -47,9 +47,9 @@ function canControlRound(turn: Turn): boolean {
 
 export function playerJoined(turn: Turn, nickname: string): Outcome {
   const { game, actor, events } = turn;
-  if (actor.kind !== 'player') return 'PLAYER_NOT_FOUND';
+  if (actor.kind !== 'player') return 'NOT_ALLOWED';
   const wanted = normalizeNickname(nickname);
-  if (findPlayer(game, actor.playerId)) return 'NICKNAME_TAKEN';
+  if (findPlayer(game, actor.playerId)) return 'ALREADY_JOINED';
   if (game.players.some((player) => normalizeNickname(player.nickname) === wanted)) {
     return 'NICKNAME_TAKEN';
   }
@@ -143,7 +143,7 @@ export function submit(turn: Turn, cardIds: CardId[]): Outcome {
   if (game.phase !== 'submitting' || !round) return 'WRONG_PHASE';
   if (round.judgeId === player.id) return 'IS_JUDGE';
   if (hasSubmitted(round, player.id)) return 'ALREADY_SUBMITTED';
-  if (!round.expectedPlayerIds.includes(player.id)) return 'WRONG_PHASE';
+  if (!round.expectedPlayerIds.includes(player.id)) return 'NOT_IN_ROUND';
   if (cardIds.length !== currentPrompt(game, round).pick) return 'WRONG_CARD_COUNT';
   if (!holdsAll(player, cardIds)) return 'CARD_NOT_IN_HAND';
   player.hand = player.hand.filter((id) => !cardIds.includes(id));
@@ -220,7 +220,7 @@ export function skipPlayer(turn: Turn, targetId: PlayerId): Outcome {
   if (!findPlayer(game, targetId)) return 'PLAYER_NOT_FOUND';
   if (round.judgeId === targetId) return 'IS_JUDGE';
   if (hasSubmitted(round, targetId)) return 'ALREADY_SUBMITTED';
-  if (!round.expectedPlayerIds.includes(targetId)) return 'WRONG_PHASE';
+  if (!round.expectedPlayerIds.includes(targetId)) return 'NOT_IN_ROUND';
   round.expectedPlayerIds = round.expectedPlayerIds.filter((id) => id !== targetId);
   advanceIfAllSubmitted(game, events);
   return undefined;

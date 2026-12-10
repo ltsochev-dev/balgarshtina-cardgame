@@ -38,6 +38,14 @@ function everyPhase(): Record<string, GameState> {
 }
 
 describe('viewFor', () => {
+  it('shows a player their own submission and nobody else', () => {
+    const state = submitFor(started(4, { pool, seed: 3 }), 'p1');
+    const played = currentRound(state).submissions.find((s) => s.playerId === 'p1')?.cardIds;
+    expect(viewFor(state, 'p1').round?.mySubmission?.map((card) => card.id)).toEqual(played);
+    expect(viewFor(state, 'p2').round?.mySubmission).toBeNull();
+    expect(viewFor(state, 'p0').round?.mySubmission).toBeNull();
+  });
+
   for (const [name, state] of Object.entries(everyPhase())) {
     it(`leaks nothing in ${name}, for every player and an outsider`, () => {
       for (const player of state.players) expectViewIsSafe(state, player.id);

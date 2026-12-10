@@ -2,6 +2,12 @@ import type { Outcome, Turn } from './actions';
 import * as actions from './actions';
 import type { AppliedAction, ApplyResult, GameState } from './types';
 
+const TIMER_ACTIONS: ReadonlySet<AppliedAction['type']> = new Set([
+  'skipPlayer',
+  'skipRound',
+  'nextRound',
+]);
+
 function dispatch(turn: Turn, action: AppliedAction): Outcome {
   switch (action.type) {
     case 'playerJoined':
@@ -37,6 +43,9 @@ function dispatch(turn: Turn, action: AppliedAction): Outcome {
 
 export function apply(state: GameState, action: AppliedAction): ApplyResult {
   const turn: Turn = { game: structuredClone(state), events: [], actor: action.by };
+  if (action.by.kind === 'timer' && !TIMER_ACTIONS.has(action.type)) {
+    return { ok: false, error: 'NOT_ALLOWED' };
+  }
   const error = dispatch(turn, action);
   if (error) return { ok: false, error };
   return { ok: true, state: turn.game, events: turn.events };

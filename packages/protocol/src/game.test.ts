@@ -1,8 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
+import { DEFAULT_SETTINGS } from './constants';
 import {
   type ClientAction,
   clientActionSchema,
-  DEFAULT_SETTINGS,
   gameErrorCodeSchema,
   gameEventSchema,
   type PlayerView,
@@ -49,6 +49,12 @@ describe('settingsSchema', () => {
     expect(settingsSchema.parse(DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
   });
 
+  it('rejects repeated pack ids', () => {
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, packIds: ['a', 'a'] }).success).toBe(
+      false,
+    );
+  });
+
   it('rejects a hand size out of range', () => {
     expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, handSize: 2 }).success).toBe(false);
   });
@@ -81,6 +87,32 @@ describe('clientActionSchema', () => {
     {},
   ])('rejects %j', (action) => {
     expect(clientActionSchema.safeParse(action).success).toBe(false);
+  });
+
+  it('rejects unknown keys', () => {
+    expect(clientActionSchema.safeParse({ type: 'startGame', extra: 1 }).success).toBe(false);
+    expect(
+      clientActionSchema.safeParse({ type: 'updateSettings', settings: { handSize: 6, x: 1 } })
+        .success,
+    ).toBe(false);
+  });
+
+  it('rejects an updateSettings without settings', () => {
+    expect(clientActionSchema.safeParse({ type: 'updateSettings', settings: {} }).success).toBe(
+      false,
+    );
+  });
+
+  it('rejects repeated card ids in submit', () => {
+    expect(clientActionSchema.safeParse({ type: 'submit', cardIds: ['c1', 'c1'] }).success).toBe(
+      false,
+    );
+  });
+
+  it('rejects ids longer than the limit', () => {
+    expect(clientActionSchema.safeParse({ type: 'kick', playerId: 'x'.repeat(65) }).success).toBe(
+      false,
+    );
   });
 
   it('narrows by type', () => {

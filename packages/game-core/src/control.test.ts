@@ -58,7 +58,7 @@ describe('skipPlayer', () => {
     );
     expect(rejects(lobby(3), { type: 'skipPlayer', playerId: 'p2' }, 'p0')).toBe('WRONG_PHASE');
     const skipped = ok(state, { type: 'skipPlayer', playerId: 'p2' }, 'p0').state;
-    expect(rejects(skipped, { type: 'skipPlayer', playerId: 'p2' }, 'p0')).toBe('WRONG_PHASE');
+    expect(rejects(skipped, { type: 'skipPlayer', playerId: 'p2' }, 'p0')).toBe('NOT_IN_ROUND');
   });
 });
 

@@ -1,16 +1,22 @@
 import { z } from 'zod';
 
-export const playerIdSchema = z.string().min(1);
+export const ID_MAX_LENGTH = 64;
+
+export const playerIdSchema = z.string().min(1).max(ID_MAX_LENGTH);
 export type PlayerId = z.infer<typeof playerIdSchema>;
 
-export const cardIdSchema = z.string().min(1);
+export const cardIdSchema = z.string().min(1).max(ID_MAX_LENGTH);
 export type CardId = z.infer<typeof cardIdSchema>;
 
-export const submissionIdSchema = z.string().min(1);
+export const submissionIdSchema = z.string().min(1).max(ID_MAX_LENGTH);
 export type SubmissionId = z.infer<typeof submissionIdSchema>;
 
 export const localeSchema = z.enum(['bg', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
+
+function isUnique(values: readonly string[]): boolean {
+  return new Set(values).size === values.length;
+}
 
 export const BLANK_PATTERN = /_{3,}/g;
 
@@ -19,7 +25,7 @@ export const promptCardSchema = z
     id: cardIdSchema,
     text: z.string().min(1),
     pick: z.number().int().min(1).max(3),
-    draw: z.number().int().min(0),
+    draw: z.number().int().min(0).max(3),
   })
   .refine((card) => (card.text.match(BLANK_PATTERN) ?? []).length === card.pick, {
     message: 'The number of ___ blanks must equal pick',
@@ -41,7 +47,10 @@ export type CardPool = z.infer<typeof cardPoolSchema>;
 
 export const settingsSchema = z.object({
   locale: localeSchema,
-  packIds: z.array(z.string().min(1)),
+  packIds: z
+    .array(z.string().min(1).max(ID_MAX_LENGTH))
+    .max(50)
+    .refine(isUnique, { message: 'Pack ids must be unique' }),
   nsfw: z.boolean(),
   handSize: z.number().int().min(3).max(12),
   scoreLimit: z.number().int().min(1).max(50),
@@ -50,33 +59,36 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
-export const DEFAULT_SETTINGS: Settings = {
-  locale: 'bg',
-  packIds: [],
-  nsfw: false,
-  handSize: 6,
-  scoreLimit: 7,
-  maxPlayers: 10,
-  pickTwoDrawsOne: true,
-};
-
-export const MIN_PLAYERS = 3;
-
 export const phaseSchema = z.enum(['lobby', 'submitting', 'judging', 'roundResult', 'gameOver']);
 export type Phase = z.infer<typeof phaseSchema>;
 
 export const clientActionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('updateSettings'), settings: settingsSchema.partial() }),
-  z.object({ type: z.literal('startGame') }),
-  z.object({ type: z.literal('kick'), playerId: playerIdSchema }),
-  z.object({ type: z.literal('submit'), cardIds: z.array(cardIdSchema).min(1).max(3) }),
-  z.object({ type: z.literal('reveal'), submissionId: submissionIdSchema }),
-  z.object({ type: z.literal('pick'), submissionId: submissionIdSchema }),
-  z.object({ type: z.literal('nextRound') }),
-  z.object({ type: z.literal('skipPlayer'), playerId: playerIdSchema }),
-  z.object({ type: z.literal('skipRound') }),
-  z.object({ type: z.literal('playAgain') }),
-  z.object({ type: z.literal('leave') }),
+  z.strictObject({
+    type: z.literal('updateSettings'),
+    settings: settingsSchema
+      .partial()
+      .strict()
+      .refine((patch) => Object.keys(patch).length > 0, {
+        message: 'At least one setting must be given',
+      }),
+  }),
+  z.strictObject({ type: z.literal('startGame') }),
+  z.strictObject({ type: z.literal('kick'), playerId: playerIdSchema }),
+  z.strictObject({
+    type: z.literal('submit'),
+    cardIds: z
+      .array(cardIdSchema)
+      .min(1)
+      .max(3)
+      .refine(isUnique, { message: 'Card ids must be unique' }),
+  }),
+  z.strictObject({ type: z.literal('reveal'), submissionId: submissionIdSchema }),
+  z.strictObject({ type: z.literal('pick'), submissionId: submissionIdSchema }),
+  z.strictObject({ type: z.literal('nextRound') }),
+  z.strictObject({ type: z.literal('skipPlayer'), playerId: playerIdSchema }),
+  z.strictObject({ type: z.literal('skipRound') }),
+  z.strictObject({ type: z.literal('playAgain') }),
+  z.strictObject({ type: z.literal('leave') }),
 ]);
 export type ClientAction = z.infer<typeof clientActionSchema>;
 
@@ -106,6 +118,7 @@ export const roundViewSchema = z.object({
   prompt: promptCardSchema,
   submittedCount: z.number().int().min(0),
   submissions: z.array(submissionViewSchema),
+  mySubmission: z.array(responseCardSchema).nullable(),
   winner: z.object({ playerId: playerIdSchema, submissionId: submissionIdSchema }).nullable(),
 });
 export type RoundView = z.infer<typeof roundViewSchema>;
@@ -153,6 +166,9 @@ export const gameErrorCodeSchema = z.enum([
   'NOT_JUDGE',
   'IS_JUDGE',
   'PLAYER_NOT_FOUND',
+  'NOT_ALLOWED',
+  'ALREADY_JOINED',
+  'NOT_IN_ROUND',
   'NOT_ENOUGH_PLAYERS',
   'ROOM_FULL',
   'NICKNAME_TAKEN',

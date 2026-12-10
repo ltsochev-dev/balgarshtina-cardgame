@@ -1,7 +1,6 @@
-import { DEFAULT_SETTINGS, MIN_PLAYERS as PROTOCOL_MIN_PLAYERS } from '@balgarshtina/protocol';
+import { DEFAULT_SETTINGS } from '@balgarshtina/protocol';
 import { describe, expect, it } from 'vitest';
 import { byTimer } from './actor';
-import { MIN_PLAYERS } from './constants';
 import { createGame } from './game';
 import {
   act,
@@ -15,12 +14,6 @@ import {
   started,
   winRound,
 } from './test-support';
-
-describe('constants', () => {
-  it('keeps MIN_PLAYERS in sync with the protocol', () => {
-    expect(MIN_PLAYERS).toBe(PROTOCOL_MIN_PLAYERS);
-  });
-});
 
 describe('createGame', () => {
   it('creates a lobby with the host as the only player', () => {
@@ -50,7 +43,7 @@ describe('playerJoined', () => {
 
   it('rejects a player id that is already in the room', () => {
     expect(rejects(lobby(2), { type: 'playerJoined', nickname: 'Друг' }, 'p1')).toBe(
-      'NICKNAME_TAKEN',
+      'ALREADY_JOINED',
     );
   });
 
@@ -61,7 +54,7 @@ describe('playerJoined', () => {
 
   it('rejects joins from the timer', () => {
     expect(rejects(lobby(1), { type: 'playerJoined', nickname: 'Робот' }, byTimer)).toBe(
-      'PLAYER_NOT_FOUND',
+      'NOT_ALLOWED',
     );
   });
 
@@ -72,7 +65,7 @@ describe('playerJoined', () => {
     expect(currentRound(state).expectedPlayerIds).not.toContain('late');
     expect(
       rejects(state, { type: 'submit', cardIds: handOf(state, 'late').slice(0, 1) }, 'late'),
-    ).toBe('WRONG_PHASE');
+    ).toBe('NOT_IN_ROUND');
     const next = ok(winRound(state), { type: 'nextRound' }, 'p0').state;
     expect(currentRound(next).expectedPlayerIds).toContain('late');
   });
@@ -155,9 +148,7 @@ describe('startGame', () => {
 
   it('is host only', () => {
     expect(rejects(lobby(3), { type: 'startGame', pool, seed: 1 }, 'p1')).toBe('NOT_HOST');
-    expect(rejects(lobby(3), { type: 'startGame', pool, seed: 1 }, byTimer)).toBe(
-      'PLAYER_NOT_FOUND',
-    );
+    expect(rejects(lobby(3), { type: 'startGame', pool, seed: 1 }, byTimer)).toBe('NOT_ALLOWED');
   });
 
   it('needs MIN_PLAYERS', () => {

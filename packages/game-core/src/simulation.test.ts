@@ -1,7 +1,7 @@
 import type { CardPool, GameEvent } from '@balgarshtina/protocol';
+import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
 import { describe, expect, it } from 'vitest';
 import { byPlayer, byTimer } from './actor';
-import { MIN_PLAYERS } from './constants';
 import { leaderIds } from './players';
 import { createRng, type Rng } from './rng';
 import {

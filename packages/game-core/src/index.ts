@@ -1,5 +1,4 @@
 export { byPlayer, byTimer } from './actor';
-export { MIN_PLAYERS } from './constants';
 export { extraDraw } from './decks';
 export { type CreateGameOptions, createGame } from './game';
 export { apply } from './reducer';

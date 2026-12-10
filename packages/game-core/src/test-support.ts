@@ -205,7 +205,11 @@ export function expectViewIsSafe(state: GameState, viewerId: PlayerId): void {
   ];
   const round = state.round;
   if (round && !round.winner) {
-    hidden.push(...round.submissions.filter((s) => !s.revealed).flatMap((s) => s.cardIds));
+    hidden.push(
+      ...round.submissions
+        .filter((s) => !s.revealed && s.playerId !== viewerId)
+        .flatMap((s) => s.cardIds),
+    );
   }
   const hiddenPrompts = [...state.promptDeck, ...state.promptDiscard];
   const leaked = [

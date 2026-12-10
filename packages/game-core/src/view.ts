@@ -50,7 +50,8 @@ function submissionView(
   return { id, revealed: true, cards: responseCards(game, submission.cardIds) };
 }
 
-function roundView(game: GameState, round: RoundState): RoundView {
+function roundView(game: GameState, round: RoundState, playerId: PlayerId): RoundView {
+  const mine = round.submissions.find((submission) => submission.playerId === playerId);
   const judgingStarted = round.submissions.every((submission) => submission.id !== null);
   return {
     number: round.number,
@@ -60,6 +61,7 @@ function roundView(game: GameState, round: RoundState): RoundView {
     submissions: judgingStarted
       ? round.submissions.map((submission) => submissionView(game, round, submission))
       : [],
+    mySubmission: mine ? responseCards(game, mine.cardIds) : null,
     winner: round.winner ? { ...round.winner } : null,
   };
 }
@@ -72,7 +74,7 @@ export function viewFor(game: GameState, playerId: PlayerId): PlayerView {
     settings: { ...game.settings, packIds: [...game.settings.packIds] },
     players: game.players.map((player) => summarize(game, player)),
     hand: me ? responseCards(game, me.hand) : [],
-    round: game.round ? roundView(game, game.round) : null,
+    round: game.round ? roundView(game, game.round, playerId) : null,
     gameOver: game.gameOver
       ? { reason: game.gameOver.reason, winnerIds: [...game.gameOver.winnerIds] }
       : null,

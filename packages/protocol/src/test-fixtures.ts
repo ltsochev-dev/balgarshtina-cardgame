@@ -1,4 +1,5 @@
-import { DEFAULT_SETTINGS, type PlayerView } from './game';
+import { DEFAULT_SETTINGS } from './constants';
+import type { PlayerView } from './game';
 
 export const samplePlayerView: PlayerView = {
   playerId: 'p1',
@@ -26,6 +27,7 @@ export const samplePlayerView: PlayerView = {
       { id: 's1', revealed: false },
       { id: 's2', revealed: true, cards: [{ id: 'r9', text: 'Ракия' }] },
     ],
+    mySubmission: null,
     winner: null,
   },
   gameOver: null,

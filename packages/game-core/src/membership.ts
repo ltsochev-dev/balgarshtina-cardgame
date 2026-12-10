@@ -1,5 +1,5 @@
 import type { GameEvent, PlayerId } from '@balgarshtina/protocol';
-import { MIN_PLAYERS } from './constants';
+import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
 import { discardResponses } from './decks';
 import { findPlayer, nextHost } from './players';
 import { advanceIfAllSubmitted, clearRound, endGame, skipRound } from './round';
