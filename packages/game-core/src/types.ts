@@ -1,0 +1,85 @@
+import type {
+  CardId,
+  CardPool,
+  ClientAction,
+  GameErrorCode,
+  GameEvent,
+  GameOverReason,
+  Phase,
+  PlayerId,
+  PromptCard,
+  ResponseCard,
+  Settings,
+  SubmissionId,
+} from '@balgarshtina/protocol';
+
+export interface PlayerState {
+  id: PlayerId;
+  nickname: string;
+  seat: number;
+  score: number;
+  online: boolean;
+  hand: CardId[];
+}
+
+export interface Submission {
+  id: SubmissionId | null;
+  playerId: PlayerId;
+  cardIds: CardId[];
+  revealed: boolean;
+}
+
+export interface RoundState {
+  number: number;
+  judgeId: PlayerId;
+  promptId: CardId;
+  expectedPlayerIds: PlayerId[];
+  submissions: Submission[];
+  winner: { playerId: PlayerId; submissionId: SubmissionId } | null;
+}
+
+export interface CardLookup {
+  prompts: Record<CardId, PromptCard>;
+  responses: Record<CardId, ResponseCard>;
+}
+
+export interface GameOver {
+  reason: GameOverReason;
+  winnerIds: PlayerId[];
+}
+
+export interface GameState {
+  phase: Phase;
+  settings: Settings;
+  players: PlayerState[];
+  hostId: PlayerId | null;
+  cards: CardLookup;
+  promptDeck: CardId[];
+  promptDiscard: CardId[];
+  responseDeck: CardId[];
+  responseDiscard: CardId[];
+  round: RoundState | null;
+  roundsPlayed: number;
+  lastJudgeSeat: number | null;
+  seenPromptIds: CardId[];
+  rng: number;
+  nextSeat: number;
+  nextSubmissionSeq: number;
+  gameOver: GameOver | null;
+}
+
+export type Actor = { kind: 'player'; playerId: PlayerId } | { kind: 'timer' };
+
+export type ServerAction =
+  | { type: 'playerJoined'; nickname: string }
+  | { type: 'playerConnected' }
+  | { type: 'playerDisconnected' }
+  | { type: 'startGame'; pool: CardPool; seed: number };
+
+export type GameAction = Exclude<ClientAction, { type: 'startGame' }> | ServerAction;
+
+export type AppliedAction = GameAction & { by: Actor };
+
+export type ApplyResult =
+  | { ok: true; state: GameState; events: GameEvent[] }
+  | { ok: false; error: GameErrorCode };

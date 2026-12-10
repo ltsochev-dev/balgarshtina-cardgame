@@ -1,0 +1,80 @@
+import type {
+  CardId,
+  PlayerId,
+  PlayerSummary,
+  PlayerView,
+  ResponseCard,
+  RoundView,
+  SubmissionView,
+} from '@balgarshtina/protocol';
+import { findPlayer } from './players';
+import { currentPrompt } from './round';
+import type { GameState, PlayerState, RoundState, Submission } from './types';
+
+function responseCards(game: GameState, cardIds: readonly CardId[]): ResponseCard[] {
+  return cardIds.flatMap((id) => {
+    const card = game.cards.responses[id];
+    return card ? [{ ...card }] : [];
+  });
+}
+
+function summarize(game: GameState, player: PlayerState): PlayerSummary {
+  const round = game.round;
+  return {
+    id: player.id,
+    nickname: player.nickname,
+    score: player.score,
+    online: player.online,
+    isHost: player.id === game.hostId,
+    isJudge: round?.judgeId === player.id,
+    hasSubmitted: round?.submissions.some((s) => s.playerId === player.id) ?? false,
+    handCount: player.hand.length,
+  };
+}
+
+function submissionView(
+  game: GameState,
+  round: RoundState,
+  submission: Submission,
+): SubmissionView {
+  const id = submission.id ?? '';
+  if (round.winner) {
+    return {
+      id,
+      revealed: true,
+      cards: responseCards(game, submission.cardIds),
+      playerId: submission.playerId,
+    };
+  }
+  if (!submission.revealed) return { id, revealed: false };
+  return { id, revealed: true, cards: responseCards(game, submission.cardIds) };
+}
+
+function roundView(game: GameState, round: RoundState): RoundView {
+  const judgingStarted = round.submissions.every((submission) => submission.id !== null);
+  return {
+    number: round.number,
+    judgeId: round.judgeId,
+    prompt: { ...currentPrompt(game, round) },
+    submittedCount: round.submissions.length,
+    submissions: judgingStarted
+      ? round.submissions.map((submission) => submissionView(game, round, submission))
+      : [],
+    winner: round.winner ? { ...round.winner } : null,
+  };
+}
+
+export function viewFor(game: GameState, playerId: PlayerId): PlayerView {
+  const me = findPlayer(game, playerId);
+  return {
+    playerId,
+    phase: game.phase,
+    settings: { ...game.settings, packIds: [...game.settings.packIds] },
+    players: game.players.map((player) => summarize(game, player)),
+    hand: me ? responseCards(game, me.hand) : [],
+    round: game.round ? roundView(game, game.round) : null,
+    gameOver: game.gameOver
+      ? { reason: game.gameOver.reason, winnerIds: [...game.gameOver.winnerIds] }
+      : null,
+  };
+}
