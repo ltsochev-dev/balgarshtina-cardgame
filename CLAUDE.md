@@ -3,7 +3,7 @@
 A browser game in the style of Cards Against Humanity, with our own cards (Bulgarian first, English later).
 Friends play together on PCs and phones in real time over WebSockets. A native app may come later.
 
-**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms use `MemorySnapshotStore` and a placeholder card source (`cards/placeholder-card-source.ts`) until the database lands. Next: the database (Drizzle, card catalog, `room_snapshots`), then admin.
+**Status:** `packages/game-core` (rules, decks, per-player views) and `packages/protocol` (game contract, WebSocket and HTTP schemas) are done and tested. `apps/server` serves `/healthz`, the room routes (`http/`) and the `/ws` gateway (`ws/`) on top of `RoomManager` (`rooms/`). Rooms use `MemorySnapshotStore` and a placeholder card source (`cards/placeholder-card-source.ts`) until the database lands. The Drizzle schema (`db/schema.ts`: packs, pack_locales, cards, card_locales, admin_users, room_snapshots) and its first migration exist; nothing reads them yet. Next: the card catalog and a Postgres `SnapshotStore`, then admin.
 
 ## Commands
 
@@ -16,6 +16,8 @@ pnpm build        # tsdown bundles apps/server into dist/index.js
 pnpm typecheck    # tsc --noEmit in every package
 pnpm test         # vitest, all projects
 pnpm lint         # biome check; pnpm format to fix
+pnpm --filter @balgarshtina/server db:generate   # after editing src/db/schema.ts: writes a SQL migration
+pnpm --filter @balgarshtina/server db:migrate    # applies pending migrations to DATABASE_URL
 ```
 
 TypeScript uses `moduleResolution: "Bundler"`: relative imports have no file extension, and `tsc` only type-checks.

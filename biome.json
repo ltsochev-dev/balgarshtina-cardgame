@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!docs/design/mockups"]
+    "includes": ["**", "!docs/design/mockups", "!apps/server/src/db/migrations"]
   },
   "formatter": {
     "enabled": true,
