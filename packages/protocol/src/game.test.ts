@@ -1,0 +1,147 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import {
+  type ClientAction,
+  clientActionSchema,
+  DEFAULT_SETTINGS,
+  gameErrorCodeSchema,
+  gameEventSchema,
+  type PlayerView,
+  playerViewSchema,
+  promptCardSchema,
+  settingsSchema,
+} from './game';
+import { samplePlayerView } from './test-fixtures';
+
+describe('promptCardSchema', () => {
+  it('accepts a blank count equal to pick', () => {
+    expect(
+      promptCardSchema.safeParse({ id: 'q', text: '___ и ___', pick: 2, draw: 0 }).success,
+    ).toBe(true);
+  });
+
+  it('counts runs of three or more underscores as one blank', () => {
+    expect(
+      promptCardSchema.safeParse({ id: 'q', text: 'А _____.', pick: 1, draw: 0 }).success,
+    ).toBe(true);
+  });
+
+  it('rejects a blank count different from pick', () => {
+    const result = promptCardSchema.safeParse({ id: 'q', text: 'Само ___.', pick: 2, draw: 0 });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['text']);
+  });
+
+  it('does not count two underscores as a blank', () => {
+    expect(promptCardSchema.safeParse({ id: 'q', text: 'Нищо __', pick: 1, draw: 0 }).success).toBe(
+      false,
+    );
+  });
+
+  it('rejects pick outside 1 to 3', () => {
+    expect(
+      promptCardSchema.safeParse({ id: 'q', text: '___ ___ ___ ___', pick: 4, draw: 0 }).success,
+    ).toBe(false);
+  });
+});
+
+describe('settingsSchema', () => {
+  it('accepts the defaults', () => {
+    expect(settingsSchema.parse(DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('rejects a hand size out of range', () => {
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, handSize: 2 }).success).toBe(false);
+  });
+});
+
+describe('clientActionSchema', () => {
+  it.each<ClientAction>([
+    { type: 'updateSettings', settings: { scoreLimit: 10 } },
+    { type: 'startGame' },
+    { type: 'kick', playerId: 'p2' },
+    { type: 'submit', cardIds: ['c1', 'c2'] },
+    { type: 'reveal', submissionId: 's1' },
+    { type: 'pick', submissionId: 's1' },
+    { type: 'nextRound' },
+    { type: 'skipPlayer', playerId: 'p3' },
+    { type: 'skipRound' },
+    { type: 'playAgain' },
+    { type: 'leave' },
+  ])('accepts $type', (action) => {
+    expect(clientActionSchema.parse(action)).toEqual(action);
+  });
+
+  it.each([
+    { type: 'unknown' },
+    { type: 'submit', cardIds: [] },
+    { type: 'submit', cardIds: ['a', 'b', 'c', 'd'] },
+    { type: 'kick' },
+    { type: 'kick', playerId: '' },
+    { type: 'updateSettings', settings: { handSize: 100 } },
+    {},
+  ])('rejects %j', (action) => {
+    expect(clientActionSchema.safeParse(action).success).toBe(false);
+  });
+
+  it('narrows by type', () => {
+    expectTypeOf<Extract<ClientAction, { type: 'submit' }>>().toEqualTypeOf<{
+      type: 'submit';
+      cardIds: string[];
+    }>();
+  });
+});
+
+describe('playerViewSchema', () => {
+  it('accepts a full judging view', () => {
+    expect(playerViewSchema.parse(samplePlayerView)).toEqual(samplePlayerView);
+  });
+
+  it('accepts a game over view', () => {
+    const view: PlayerView = {
+      ...samplePlayerView,
+      phase: 'gameOver',
+      round: null,
+      gameOver: { reason: 'scoreLimit', winnerIds: ['p1'] },
+    };
+    expect(playerViewSchema.safeParse(view).success).toBe(true);
+  });
+
+  it('rejects an unknown phase', () => {
+    expect(playerViewSchema.safeParse({ ...samplePlayerView, phase: 'paused' }).success).toBe(
+      false,
+    );
+  });
+
+  it('rejects a negative score', () => {
+    const [player] = samplePlayerView.players;
+    expect(
+      playerViewSchema.safeParse({ ...samplePlayerView, players: [{ ...player, score: -1 }] })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('gameEventSchema', () => {
+  it('accepts roundWon', () => {
+    expect(
+      gameEventSchema.safeParse({
+        type: 'roundWon',
+        playerId: 'p1',
+        submissionId: 's1',
+        cards: [{ id: 'r1', text: 'Ракия' }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects gameOver with an unknown reason', () => {
+    expect(
+      gameEventSchema.safeParse({ type: 'gameOver', reason: 'boredom', winnerIds: [] }).success,
+    ).toBe(false);
+  });
+});
+
+describe('gameErrorCodeSchema', () => {
+  it('rejects unknown codes', () => {
+    expect(gameErrorCodeSchema.safeParse('NOT_YOUR_TURN').success).toBe(false);
+  });
+});
