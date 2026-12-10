@@ -18,7 +18,7 @@ Several replicas only become possible with room routing (see [architecture.md](a
 
 ## Docker image
 
-- Multi-stage build: install with pnpm → build `game-core`, `protocol`, `server` (and later `web`) → **`pnpm deploy --filter server --prod /out`** → copy `/out` into a slim Node 24 image.
+- Multi-stage build: install with pnpm → `pnpm build` (tsdown bundles the server together with `game-core` and `protocol`; later Vite builds `web`) → **`pnpm deploy --filter @balgarshtina/server --prod /out`** → copy `/out` into a slim Node 24 image.
 - **Bundle AdminJS's frontend during the build.** Bundling at startup is slow and uses too much memory on the VPS.
 - Run Drizzle migrations (`drizzle-kit migrate`, or the migrator at startup) before the server starts listening.
 - Healthcheck route: `GET /healthz`.

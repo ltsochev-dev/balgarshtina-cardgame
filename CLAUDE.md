@@ -9,13 +9,16 @@ Friends play together on PCs and phones in real time over WebSockets. A native a
 
 ```
 pnpm install
-pnpm dev          # server with tsx watch on :3000 (workspace packages resolved from TS source)
-pnpm build        # tsc -b across all packages
+pnpm dev          # server with tsx watch on :3000
+pnpm build        # tsdown bundles apps/server into dist/index.js
+pnpm typecheck    # tsc --noEmit in every package
 pnpm test         # vitest, all projects
 pnpm lint         # biome check; pnpm format to fix
 ```
 
-Workspace packages export a `source` condition pointing at `src/index.ts`; `tsx` and Vitest use it, `tsc -b` uses `dist`.
+TypeScript uses `moduleResolution: "Bundler"`: relative imports have no file extension, and `tsc` only type-checks.
+Workspace packages have no build step: they export `src/index.ts`, and the server bundle (and later Vite) compiles them.
+tsdown bundles workspace packages and keeps npm dependencies external, so any npm dependency of a workspace package must also be listed in `apps/server`'s dependencies.
 
 ## Read these before working on a topic
 

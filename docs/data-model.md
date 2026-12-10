@@ -86,5 +86,5 @@ plays         round_id, player, card_ids int[], won boolean    -- an ordered arr
 - The new, edit and delete actions on cards have an `after` hook that calls `cardCatalog.reload()`.
 - A custom AdminJS page reads `RoomManager` directly (same process): it lists live rooms (code, players, phase, age) with close-room and kick buttons.
 - **Bundle AdminJS's frontend during the Docker build**, not when the app starts: on a small VPS, startup bundling is slow and uses a lot of memory.
-- AdminJS is ESM-only: set `"type": "module"` in `package.json` and use TypeScript `module: "NodeNext"`.
+- AdminJS is ESM-only: the server package is `"type": "module"`. tsdown keeps AdminJS external (loaded from `node_modules`), so bundling the server does not touch it.
 - **Bulk import:** a seed script reads a CSV and inserts cards with Drizzle. Use the admin for editing afterwards.

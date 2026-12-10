@@ -3,22 +3,23 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "./dist/index.js",
   "scripts": {
-    "dev": "tsx watch --conditions=source src/index.ts",
-    "build": "tsc -b",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsdown",
     "start": "node dist/index.js",
+    "typecheck": "tsc -p .",
     "test": "vitest run"
   },
   "dependencies": {
-    "@balgarshtina/game-core": "workspace:*",
-    "@balgarshtina/protocol": "workspace:*",
     "@fastify/websocket": "^11.3.8",
     "fastify": "^5.12.8",
     "fastify-type-provider-zod": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/ws": "^8.18.2"
+    "@balgarshtina/game-core": "workspace:*",
+    "@balgarshtina/protocol": "workspace:*",
+    "@types/ws": "^8.18.2",
+    "tsdown": "^0.23.9"
   }
 }

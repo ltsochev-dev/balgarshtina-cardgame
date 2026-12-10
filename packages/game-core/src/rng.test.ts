@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRng, shuffle } from './rng.js';
+import { createRng, shuffle } from './rng';
 
 describe('rng', () => {
   it('is deterministic for a seed', () => {

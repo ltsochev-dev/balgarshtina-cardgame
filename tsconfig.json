@@ -1,8 +1,4 @@
 {
-  "files": [],
-  "references": [
-    { "path": "packages/game-core" },
-    { "path": "packages/protocol" },
-    { "path": "apps/server" }
-  ]
+  "extends": "./tsconfig.base.json",
+  "include": ["*.ts"]
 }

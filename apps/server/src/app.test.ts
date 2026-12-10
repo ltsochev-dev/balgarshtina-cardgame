@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildApp } from './app.js';
-import { loadEnv } from './env.js';
+import { buildApp } from './app';
+import { loadEnv } from './env';
 
 describe('app', () => {
   it('answers /healthz', async () => {
