@@ -1,6 +1,13 @@
+export { finishedGame } from './finished-game';
+export { MemoryGameHistoryStore } from './memory-history-store';
 export { MemorySnapshotStore } from './memory-snapshot-store';
 export type {
   CardSource,
+  FinishedGame,
+  FinishedGamePlay,
+  FinishedGamePlayer,
+  FinishedGameRound,
+  GameHistoryStore,
   PoolFilter,
   RoomLogger,
   RoomSnapshot,

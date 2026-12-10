@@ -26,6 +26,8 @@ import {
   WS_CLOSE,
   type WsCloseCode,
 } from '@balgarshtina/protocol';
+import { finishedGame } from './finished-game';
+import { GameHistoryWriter } from './history-writer';
 import type { RoomContext, RoomSnapshot, RoomSocket } from './ports';
 import { hashPlayerToken } from './random';
 import { SnapshotWriter } from './snapshot-writer';
@@ -68,6 +70,7 @@ export class Room {
   private readonly sockets = new Map<PlayerId, RoomSocket>();
   private readonly tokenHashes: Map<string, PlayerId>;
   private readonly writer: SnapshotWriter;
+  private readonly historyWriter: GameHistoryWriter;
   private queue: Promise<unknown> = Promise.resolve();
   private closed = false;
   private idleSince: number | null;
@@ -81,6 +84,7 @@ export class Room {
   ) {
     this.tokenHashes = new Map(Object.entries(tokenHashes));
     this.writer = new SnapshotWriter(ctx.store, ctx.log);
+    this.historyWriter = new GameHistoryWriter(ctx.history, ctx.log);
     this.idleSince = ctx.now();
   }
 
@@ -227,14 +231,14 @@ export class Room {
       this.closed = true;
       for (const socket of this.sockets.values()) closeSocket(socket, WS_CLOSE.ROOM_CLOSED);
       this.sockets.clear();
-      await this.writer.flush();
+      await Promise.all([this.writer.flush(), this.historyWriter.flush()]);
       await this.ctx.store.remove(this.code);
     });
   }
 
   async flush(): Promise<void> {
     await this.enqueue(() => undefined);
-    await this.writer.flush();
+    await Promise.all([this.writer.flush(), this.historyWriter.flush()]);
   }
 
   private receive(playerId: PlayerId, socket: RoomSocket, raw: string): Promise<void> {
@@ -276,6 +280,7 @@ export class Room {
             type: 'startGame',
             pool: this.ctx.cards.poolFor(this.game.settings),
             seed: this.ctx.newSeed(),
+            startedAt: this.ctx.now(),
           }
         : action;
     const result = this.applyAs(playerId, gameAction);
@@ -301,7 +306,9 @@ export class Room {
   }
 
   private commit(state: GameState, events: GameEvent[]): void {
+    const justEnded = this.game.phase !== 'gameOver' && state.phase === 'gameOver';
     this.game = state;
+    if (justEnded) this.saveFinishedGame();
     this.version++;
     this.dropDepartedPlayers(events);
     this.writer.write(this.snapshot());
@@ -313,6 +320,12 @@ export class Room {
       });
     }
     for (const event of events) this.broadcast({ t: 'event', event });
+  }
+
+  private saveFinishedGame(): void {
+    const record = finishedGame(this.code, this.game, this.ctx.now());
+    if (record) this.historyWriter.save(record);
+    else this.ctx.log.info({ room: this.code }, 'Finished game has no log to save');
   }
 
   private dropDepartedPlayers(events: GameEvent[]): void {

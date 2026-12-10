@@ -21,7 +21,7 @@ function dispatch(turn: Turn, action: AppliedAction): Outcome {
     case 'updateSettings':
       return actions.updateSettings(turn, action.settings);
     case 'startGame':
-      return actions.startGame(turn, action.pool, action.seed);
+      return actions.startGame(turn, action.pool, action.seed, action.startedAt);
     case 'kick':
       return actions.kick(turn, action.playerId);
     case 'leave':

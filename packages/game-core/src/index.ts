@@ -1,6 +1,6 @@
 export { byAdmin, byPlayer, byTimer } from './actor';
 export { extraDraw } from './decks';
-export { type CreateGameOptions, createGame } from './game';
+export { type CreateGameOptions, createGame, emptyGameLog } from './game';
 export { apply } from './reducer';
 export { createRng, type Rng, shuffle } from './rng';
 export type {
@@ -8,10 +8,14 @@ export type {
   AppliedAction,
   ApplyResult,
   CardLookup,
+  DepartedPlayer,
   GameAction,
+  GameLog,
   GameOver,
   GameState,
   PlayerState,
+  PlayRecord,
+  RoundRecord,
   RoundState,
   ServerAction,
   Submission,

@@ -5,9 +5,11 @@ import type { FastifyInstance, onRequestHookHandler } from 'fastify';
 import type { Database } from '../db/client';
 import type { RoomManager } from '../rooms';
 import { authenticateAdmin } from './authenticate';
+import { cardStatsHandler } from './card-stats';
 import { Components } from './component-loader';
 import { liveRoomsHandler } from './live-rooms';
 import { ADMIN_ROOT_PATH, baseAdminOptions } from './options';
+import { PostgresCardStats } from './postgres-card-stats';
 import { adminResources } from './resources';
 
 AdminJS.registerAdapter({ Database: SqlDatabase, Resource: SqlResource });
@@ -61,6 +63,11 @@ export async function registerAdmin(app: FastifyInstance, deps: AdminDeps): Prom
         icon: 'Activity',
         handler: liveRoomsHandler(deps.manager),
       },
+      cardStats: {
+        component: Components.CardStats,
+        icon: 'BarChart2',
+        handler: cardStatsHandler(new PostgresCardStats(deps.db)),
+      },
     },
     locale: {
       language: 'en',
@@ -74,9 +81,13 @@ export async function registerAdmin(app: FastifyInstance, deps: AdminDeps): Prom
             card_requests: 'Предложения',
             admin_users: 'Админи',
             liveRooms: 'Игри на живо',
+            games: 'Игри',
+            game_players: 'Играчи',
+            rounds: 'Рундове',
+            plays: 'Изиграни карти',
           },
           actions: { approve: 'Одобри', reject: 'Отхвърли' },
-          pages: { liveRooms: 'Игри на живо' },
+          pages: { liveRooms: 'Игри на живо', cardStats: 'Статистика на картите' },
           properties: {
             pack_id: 'Тесте',
             card_id: 'Карта',
@@ -100,6 +111,25 @@ export async function registerAdmin(app: FastifyInstance, deps: AdminDeps): Prom
             created_at: 'Създадено на',
             email: 'Имейл',
             password: 'Парола',
+            room_code: 'Стая',
+            settings: 'Настройки',
+            end_reason: 'Причина за края',
+            started_at: 'Начало',
+            ended_at: 'Край',
+            game_id: 'Игра',
+            player_id: 'Играч (id в играта)',
+            nickname: 'Име',
+            score: 'Точки',
+            is_winner: 'Победител',
+            left_early: 'Напуснал преди края',
+            number: 'Рунд №',
+            judge_id: 'Съдия',
+            prompt_card_id: 'Въпрос',
+            winner_id: 'Спечелил',
+            round_id: 'Рунд',
+            game_player_id: 'Играч',
+            card_ids: 'Карти',
+            won: 'Спечели',
           },
         },
       },

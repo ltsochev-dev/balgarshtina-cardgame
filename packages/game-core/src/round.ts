@@ -51,9 +51,21 @@ export function startRound(game: GameState, events: GameEvent[]): void {
   advanceIfAllSubmitted(game, events);
 }
 
+export function recordRound(game: GameState, round: RoundState): void {
+  game.log.rounds.push({
+    number: round.number,
+    judgeId: round.judgeId,
+    promptId: round.promptId,
+    plays: round.submissions.map(({ playerId, cardIds }) => ({ playerId, cardIds: [...cardIds] })),
+    winnerId: round.winner?.playerId ?? null,
+  });
+}
+
+/** A won round was recorded at the pick; any other round is recorded here, as it is thrown away. */
 export function clearRound(game: GameState): void {
   const round = game.round;
   if (!round) return;
+  if (!round.winner) recordRound(game, round);
   game.promptDiscard.push(round.promptId);
   for (const submission of round.submissions) discardResponses(game, submission.cardIds);
   game.round = null;

@@ -13,6 +13,7 @@ import { PostgresCardRequests } from './cards/card-requests';
 import { CardCatalog } from './cards/catalog';
 import { createDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
+import { PostgresGameHistory } from './db/postgres-game-history';
 import { PostgresSnapshotStore } from './db/postgres-snapshot-store';
 import type { Env } from './env';
 import { cardRequestRoutes } from './http/card-requests';
@@ -69,6 +70,7 @@ export async function buildApp(env: Env) {
   const manager = new RoomManager({
     cards: cardCatalog,
     store: new PostgresSnapshotStore(database.db),
+    history: new PostgresGameHistory(database.db),
     log: app.log,
   });
   await manager.restore();

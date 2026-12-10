@@ -127,7 +127,11 @@ describe('startGame', () => {
   const pool = makePool();
 
   it('starts the first round with dealt hands and the first seat as judge', () => {
-    const { state, events } = ok(lobby(3), { type: 'startGame', pool, seed: 5 }, 'p0');
+    const { state, events } = ok(
+      lobby(3),
+      { type: 'startGame', pool, seed: 5, startedAt: 1_000 },
+      'p0',
+    );
     expect(events).toEqual([{ type: 'gameStarted' }]);
     expect(state.phase).toBe('submitting');
     expect(currentRound(state)).toMatchObject({ number: 1, judgeId: 'p0' });
@@ -147,30 +151,48 @@ describe('startGame', () => {
   });
 
   it('is host only', () => {
-    expect(rejects(lobby(3), { type: 'startGame', pool, seed: 1 }, 'p1')).toBe('NOT_HOST');
-    expect(rejects(lobby(3), { type: 'startGame', pool, seed: 1 }, byTimer)).toBe('NOT_ALLOWED');
+    expect(rejects(lobby(3), { type: 'startGame', pool, seed: 1, startedAt: 1_000 }, 'p1')).toBe(
+      'NOT_HOST',
+    );
+    expect(rejects(lobby(3), { type: 'startGame', pool, seed: 1, startedAt: 1_000 }, byTimer)).toBe(
+      'NOT_ALLOWED',
+    );
   });
 
   it('needs MIN_PLAYERS', () => {
-    expect(rejects(lobby(2), { type: 'startGame', pool, seed: 1 }, 'p0')).toBe(
+    expect(rejects(lobby(2), { type: 'startGame', pool, seed: 1, startedAt: 1_000 }, 'p0')).toBe(
       'NOT_ENOUGH_PLAYERS',
     );
   });
 
   it('needs enough responses for every hand and at least one prompt', () => {
     expect(
-      rejects(lobby(3), { type: 'startGame', pool: makePool({ responses: 17 }), seed: 1 }, 'p0'),
+      rejects(
+        lobby(3),
+        { type: 'startGame', pool: makePool({ responses: 17 }), seed: 1, startedAt: 1_000 },
+        'p0',
+      ),
     ).toBe('NOT_ENOUGH_CARDS');
     expect(
-      rejects(lobby(3), { type: 'startGame', pool: makePool({ prompts: 0 }), seed: 1 }, 'p0'),
+      rejects(
+        lobby(3),
+        { type: 'startGame', pool: makePool({ prompts: 0 }), seed: 1, startedAt: 1_000 },
+        'p0',
+      ),
     ).toBe('NOT_ENOUGH_CARDS');
     expect(
-      rejects(lobby(3), { type: 'startGame', pool: makePool({ responses: 18 }), seed: 1 }, 'p0'),
+      rejects(
+        lobby(3),
+        { type: 'startGame', pool: makePool({ responses: 18 }), seed: 1, startedAt: 1_000 },
+        'p0',
+      ),
     ).toBe('OK');
   });
 
   it('cannot start twice', () => {
-    expect(rejects(started(3), { type: 'startGame', pool, seed: 1 }, 'p0')).toBe('WRONG_PHASE');
+    expect(rejects(started(3), { type: 'startGame', pool, seed: 1, startedAt: 1_000 }, 'p0')).toBe(
+      'WRONG_PHASE',
+    );
   });
 });
 
@@ -202,7 +224,7 @@ describe('playAgain', () => {
     let state = ok(finished(), { type: 'playAgain' }, 'p0').state;
     const seen = state.seenPromptIds;
     expect(seen).toHaveLength(1);
-    state = ok(state, { type: 'startGame', pool, seed: 2 }, 'p0').state;
+    state = ok(state, { type: 'startGame', pool, seed: 2, startedAt: 1_000 }, 'p0').state;
     const order = [currentRound(state).promptId, ...state.promptDeck];
     expect(order.slice(-seen.length)).toEqual(seen);
     expect(order.slice(0, -seen.length)).not.toContain(seen[0]);

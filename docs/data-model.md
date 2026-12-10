@@ -126,20 +126,78 @@ Emails are stored lower-cased. Hashes are argon2id from `@node-rs/argon2` (`src/
 room_snapshots  code text pk, state jsonb, version int, updated_at timestamptz
 ```
 
-`state` holds `{ game: GameState, tokenHashes: { [sha256(token)]: playerId } }` (`RoomSnapshot` in `apps/server/src/rooms/ports.ts`, minus `code` and `version`).
+`state` holds `{ game: GameState, tokenHashes: { [sha256(token)]: playerId } }` (`RoomSnapshot` in `apps/server/src/rooms/ports.ts`, minus `code` and `version`). `game.log` carries the current game's round log until the game is saved to history.
 Written asynchronously after each action, and all at once on `SIGTERM`. Loaded when the server starts. Deleted when a room is cleaned up.
 `PostgresSnapshotStore` writes it with a plain upsert on `code`: the room's `SnapshotWriter` already sends one write at a time, newest last, so the row needs no version check.
 
-## Game history (add once games are running)
+## Game history
+
+Only games that reach `gameOver` (any reason) are saved; a room closed or abandoned mid-game leaves nothing. "Play again" starts a new game, so every game of a room is its own `games` row.
 
 ```
-games         id, locale, settings jsonb, created_at, ended_at
-game_players  game_id, user_id null, nickname, final_score     -- user_id is null for guests
-rounds        id, game_id, number, judge_player, prompt_card_id, winner_player
-plays         round_id, player, card_ids int[], won boolean    -- an ordered array, because order matters when pick=2
+games                                 -- one finished game
+  id            serial pk
+  room_code     text                  -- the room it was played in (codes are reused later)
+  locale        varchar(10)
+  settings      jsonb                 -- the room's Settings when the game ended (packIds, nsfw, scoreLimit, …)
+  end_reason    text  ('scoreLimit' | 'promptsExhausted' | 'notEnoughPlayers')
+  started_at    timestamptz           -- from the startGame action
+  ended_at      timestamptz           -- when the Room saw gameOver
+  INDEX (ended_at)
+
+game_players                          -- everyone who played, including players who left mid-game
+  id            serial pk
+  game_id       int fk → games (on delete cascade)
+  player_id     text                  -- the in-game PlayerId
+  nickname      text
+  score         int                   -- final score, or the score when they left
+  is_winner     boolean default false -- in gameOver.winnerIds
+  left_early    boolean default false -- left or was kicked before the end
+  UNIQUE (game_id, player_id)
+
+rounds                                -- every round that was dealt, skipped ones included
+  id            serial pk
+  game_id       int fk → games (on delete cascade)
+  number        int
+  judge_id      int fk → game_players (on delete cascade)
+  prompt_card_id int                  -- cards.id, no foreign key (see below)
+  winner_id     int fk → game_players null (on delete cascade)   -- null: skipped, or the game ended before a pick
+  UNIQUE (game_id, number)
+  INDEX (prompt_card_id)
+
+plays                                 -- one submission
+  id            serial pk
+  round_id      int fk → rounds (on delete cascade)
+  game_player_id int fk → game_players (on delete cascade)
+  card_ids      int[]                 -- cards.id in the order played, because order matters when pick=2
+  won           boolean default false
+  INDEX (round_id), INDEX (game_player_id)
 ```
 
-`plays` drives card balancing: cards that never win get cut, cards that always win move to another pack, and "funniest card this week" becomes possible.
+- **Card ids are `cards.id`.** The catalog hands out database ids as strings; `PostgresGameHistory` turns them back into integers (`databaseCardId`) and refuses anything else, which fails the whole save.
+- **No foreign keys to `cards`:** `plays.card_ids` is an array and cannot have one, and `prompt_card_id` follows it so both behave alike. Cards should be retired (`active = false`), not deleted; a deleted card's id stays in history and simply stops joining.
+- **Skipped rounds are recorded** with `winner_id` null and the plays made before the skip. Prompt stats need them (a prompt that is often skipped is a bad prompt); response stats ignore plays in rounds without a winner, since those could not win.
+- `user_id` from the first sketch is left out until player accounts exist.
+- History is append-only and never edited, so the admin shows it read-only.
+
+### Saving a finished game
+
+The round log lives in `GameState.log` (game-core): `{ startedAt, rounds: RoundRecord[], departed: DepartedPlayer[] }`.
+The reducer appends a `RoundRecord` when the judge picks a winner and when a round without a winner is thrown away (skipped, judge left, game ended), and a `DepartedPlayer` when someone leaves or is kicked mid-game.
+`startGame` resets it with `startedAt` from the action; `playAgain` clears it. `viewFor` never sends it. Because it is part of `GameState`, it is in every room snapshot and survives a restart.
+
+When `Room.commit` sees the phase change to `gameOver`, it builds a `FinishedGame` (`rooms/finished-game.ts`) and hands it to its `GameHistoryWriter`, which calls the `GameHistoryStore` port (`RoomContext.history`) without waiting: the room's queue goes on at once.
+A failed save is logged. `flush()`, `close()` and `shutdown()` wait for saves in flight. `PostgresGameHistory` (`db/postgres-game-history.ts`) writes the game, players, rounds and plays in one transaction; tests use `MemoryGameHistoryStore`.
+A snapshot written before the log existed is loaded with an empty log and no `startedAt`; that game is not saved when it ends. If the process dies between `gameOver` and the end of the save, the game is lost (a graceful shutdown waits for it).
+
+### Card statistics
+
+`PostgresCardStats` (`admin/postgres-card-stats.ts`) lists every card of a type (optionally one pack, optionally games of one locale), played or not:
+
+- **Responses:** `plays` and `wins` over plays in rounds with a winner. Each card of a pick-2/3 play counts the play and the win.
+- **Prompts:** `rounds` dealt, `skipped` (no winner) and `submissions` in judged rounds.
+
+`admin/card-stats.ts` adds the win rate, skip rate and average submissions, applies the minimum-plays threshold and sorts (cards with no value last). It is pure and unit-tested.
 
 ## Optional later
 
@@ -153,8 +211,9 @@ Code: `apps/server/src/admin/` (`index.ts` registers it, `resources.ts` holds th
 - `@adminjs/fastify` `buildAuthenticatedRouter` checks logins against `admin_users` (`authenticate.ts`: email lower-cased, argon2 verify; an unknown email costs a verify too, so timing does not reveal which emails exist).
   It runs in its own Fastify plugin scope, so its cookie, session, form-body and multipart parsers stay away from `/api`. `/admin` is only served when `ADMIN_COOKIE_SECRET` is set.
 - `@adminjs/sql` reads the tables with its own small knex pool (`pg` underneath), closed with the app. AdminJS marks every NOT NULL column required, so columns with a default are set `isRequired: false`.
-- Resources, under "Съдържание": Packs, Cards, Card translations (`card_locales`), Pack translations (`pack_locales`) and Card requests; under "Достъп": Admin users. `room_snapshots` is not exposed.
-  Games / Rounds / Plays come with game history.
+- Resources, under "Съдържание": Packs, Cards, Card translations (`card_locales`), Pack translations (`pack_locales`) and Card requests; under "Достъп": Admin users; under "История": Games, Game players, Rounds and Plays. `room_snapshots` is not exposed.
+- **History resources are read-only** (new, edit, delete and bulk delete off), newest first. `rounds.prompt_card_id` and `plays.card_ids` are declared as references to `cards` in the resource options (there is no foreign key), so AdminJS links each card; `games.settings` shows as key-value.
+- The **"Статистика на картите"** page (`CardStats.tsx`, handler `cardStatsHandler`) shows response or prompt cards with their counts and rates, filtered by pack, game locale and a minimum number of plays (rounds, for prompts), sorted by clicking a column. The client posts its filters; the handler parses them with zod, falling back to the defaults field by field.
 - **Cards:** a `before` hook on new and edit normalizes the text (`normalizeCardText`), derives `pick` from the blanks (so it is not on the form), forces `draw` to 0 for responses and checks prompts have 1–3 blanks (`card-fields.ts`).
   A new card is active unless the form explicitly unticks it. **Card translations** must have as many blanks as the card's `pick`.
 - The new, edit and delete actions on packs, cards and both translation tables have an `after` hook that calls `cardCatalog.reload()`; a failed reload is logged and the edit still succeeds.

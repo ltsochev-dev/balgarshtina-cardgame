@@ -1,5 +1,6 @@
 import type { CardPool, ServerMessage } from '@balgarshtina/protocol';
 import { parseServerMessage } from '@balgarshtina/protocol';
+import { MemoryGameHistoryStore } from './memory-history-store';
 import { MemorySnapshotStore } from './memory-snapshot-store';
 import type { CardSource, PoolFilter, RoomLogger, RoomSnapshot, RoomSocket } from './ports';
 import { RoomManager, type RoomManagerOptions } from './room-manager';
@@ -87,6 +88,7 @@ export class GatedSnapshotStore extends MemorySnapshotStore {
 export interface Harness {
   manager: RoomManager;
   store: MemorySnapshotStore;
+  history: MemoryGameHistoryStore;
   cards: FakeCardSource;
   log: FakeLogger;
   clock: { now: number };
@@ -95,6 +97,8 @@ export interface Harness {
 export function harness(options: Partial<RoomManagerOptions> = {}): Harness {
   const store = (options.store as MemorySnapshotStore | undefined) ?? new MemorySnapshotStore();
   const cards = (options.cards as FakeCardSource | undefined) ?? new FakeCardSource();
+  const history =
+    (options.history as MemoryGameHistoryStore | undefined) ?? new MemoryGameHistoryStore();
   const log = new FakeLogger();
   const clock = { now: 1_000_000 };
   const manager = new RoomManager({
@@ -102,10 +106,11 @@ export function harness(options: Partial<RoomManagerOptions> = {}): Harness {
     newSeed: () => 42,
     ...options,
     store,
+    history,
     cards,
     log,
   });
-  return { manager, store, cards, log, clock };
+  return { manager, store, history, cards, log, clock };
 }
 
 export async function settle(): Promise<void> {

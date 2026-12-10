@@ -140,6 +140,7 @@ describe('RoomManager', () => {
 
     const second = new RoomManager({
       store: first.store,
+      history: first.history,
       cards: first.cards,
       log: first.log,
     });

@@ -142,7 +142,7 @@ function playOut(seed: number): { final: GameState; steps: number } {
   const rng = createRng(seed * 7919 + 13);
   const count = 3 + rng.int(4);
   let state = lobby(count, { scoreLimit: 3 + rng.int(5), handSize: 5 + rng.int(3) });
-  state = ok(state, { type: 'startGame', pool, seed }, 'p0').state;
+  state = ok(state, { type: 'startGame', pool, seed, startedAt: 1_000 }, 'p0').state;
   let joins = 0;
   let steps = 0;
   while (state.phase !== 'gameOver') {
@@ -176,7 +176,7 @@ describe('full-game simulation', () => {
     if (!final.hostId || final.players.length < MIN_PLAYERS) return;
     let state = ok(final, { type: 'playAgain' }, final.hostId).state;
     const seen = new Set(state.seenPromptIds);
-    state = ok(state, { type: 'startGame', pool, seed: 8 }, final.hostId).state;
+    state = ok(state, { type: 'startGame', pool, seed: 8, startedAt: 1_000 }, final.hostId).state;
     const order = [currentRound(state).promptId, ...state.promptDeck];
     const firstSeen = order.findIndex((id) => seen.has(id));
     expect(firstSeen).toBe(pool.prompts.length - seen.size);

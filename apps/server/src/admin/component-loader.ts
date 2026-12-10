@@ -10,6 +10,7 @@ export const componentLoader = new ComponentLoader();
 export const Components = {
   Dashboard: componentLoader.add('Dashboard', `${componentsFolder}/Dashboard`),
   LiveRooms: componentLoader.add('LiveRooms', `${componentsFolder}/LiveRooms`),
+  CardStats: componentLoader.add('CardStats', `${componentsFolder}/CardStats`),
   ReviewCardRequest: componentLoader.add(
     'ReviewCardRequest',
     `${componentsFolder}/ReviewCardRequest`,

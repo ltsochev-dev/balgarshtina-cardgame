@@ -37,7 +37,7 @@ Don't add scaling machinery until real numbers call for it.
 ```
 
 - **Transport** knows nothing about card games. `http/rooms.ts` maps the room routes onto `RoomManager`, `http/errors.ts` turns every error into `{ code, message? }`, and `ws/gateway.ts` hands `/ws` sockets to `room.connect`. `ws/heartbeat.ts` pings sockets. `buildApp` creates the `RoomManager`, calls `restore()` and `start()`, and calls `shutdown()` when the app closes.
-- **RoomManager** creates rooms with short codes (e.g. `KQZP`) and cleans them up. A room with no connected players for about 30 minutes is ended, its results saved, and its memory freed.
+- **RoomManager** creates rooms with short codes (e.g. `KQZP`) and cleans them up. A room with no connected players for about 30 minutes is ended and its memory freed. Finished games are saved to history when they end, not at cleanup.
 - **Room** owns one game. It takes actions one at a time through a promise queue (one writer, so no race conditions), runs the reducer, saves a snapshot, sends each player their view, and sends one-off events.
 - **game-core** holds the rules. See [game-rules.md](game-rules.md).
 
@@ -64,13 +64,14 @@ manager.kick(code, playerId); // admin: a `kick` with `by: byAdmin`, through the
   A second connection of the same player closes the older one with 4000; messages and the close event of a replaced socket are ignored.
   Kicked and departed players' sockets are closed with 4003 and 4004, and their tokens stop working.
 - **After each change:** the sender gets `ack`, every connected player gets `state` (their own `viewFor` and the new `version`), then everyone gets the `event`s. Errors go only to the sender, and the version stays the same.
-- **Outside inputs** come through `RoomContext` (`ports.ts`): the `CardSource` builds the pool for `startGame` from the room's settings, `newSeed` uses `crypto.randomInt`, and `now` drives idle cleanup. Tests pass fakes.
+- **Outside inputs** come through `RoomContext` (`ports.ts`): the `CardSource` builds the pool for `startGame` from the room's settings, `newSeed` uses `crypto.randomInt`, and `now` drives idle cleanup and the game's start and end times. Tests pass fakes.
 - **Snapshots** go to a `SnapshotStore` after every change and when a room is created. A `SnapshotWriter` per room writes one snapshot at a time and skips to the newest, so an older snapshot never overwrites a newer one and a slow database never holds up the game. A failed save is logged.
   `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`) upserts one `room_snapshots` row per room; tests use `MemorySnapshotStore`.
+- **Game history:** when a change moves the game to `gameOver`, the Room builds a `FinishedGame` from `GameState.log` and hands it to a `GameHistoryWriter`, which saves it through the `GameHistoryStore` port without holding up the queue; a failed save is logged.
+  `PostgresGameHistory` writes it in one transaction; tests use `MemoryGameHistoryStore`. Games closed before `gameOver` are not saved. See [data-model.md](data-model.md#game-history).
 - **Restore** (server start) loads every snapshot and marks all players offline, bumping `version`, so reconnecting clients get a newer snapshot.
 - **Idle cleanup:** every minute, rooms with nobody connected for 30 minutes, or with no players left at all, are closed (sockets 4005, snapshot deleted).
-  Saving the finished game to history comes with the database.
-- **Shutdown** stops the sweep and waits for every room's last snapshot. It does not close the rooms: the next pod restores them, and the clients' sockets close with a normal code, so they reconnect.
+- **Shutdown** stops the sweep and waits for every room's last snapshot and any finished game still being saved. It does not close the rooms: the next pod restores them, and the clients' sockets close with a normal code, so they reconnect.
 - **Player tokens** are 24 random bytes (base64url). Rooms keep only their SHA-256 hashes, so a leaked snapshot can't be used to take over a player.
 
 ## Cards in memory
@@ -97,7 +98,7 @@ Each card is checked with the protocol's `promptCardSchema` / `responseCardSchem
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Packs, cards, admin users                   | Postgres (Drizzle), edited through AdminJS                                                                   |
 | Live game state                             | Memory. A snapshot is saved to the Postgres `room_snapshots` table after each action, written asynchronously |
-| Finished games (`games`, `rounds`, `plays`) | Postgres; drives card statistics                                                                             |
+| Finished games (`games`, `rounds`, `plays`) | Postgres, written in one transaction when a game reaches `gameOver`; drives card statistics                  |
 
 On deploy, the server saves all rooms on `SIGTERM`, the new pod loads them, and clients reconnect automatically.
 

@@ -1,3 +1,4 @@
+import { emptyGameLog, type GameState } from '@balgarshtina/game-core';
 import type { RoomCode } from '@balgarshtina/protocol';
 import { eq, sql } from 'drizzle-orm';
 import type { RoomSnapshot, SnapshotStore } from '../rooms';
@@ -27,8 +28,14 @@ export class PostgresSnapshotStore implements SnapshotStore {
     return rows.map((row) => ({
       code: row.code,
       version: row.version,
-      game: row.state.game,
+      game: withGameLog(row.state.game),
       tokenHashes: row.state.tokenHashes,
     }));
   }
+}
+
+/** Snapshots written before game history have no log; their game is not saved when it ends. */
+function withGameLog(game: GameState): GameState {
+  const stored: Partial<GameState> = game;
+  return stored.log ? game : { ...game, log: emptyGameLog() };
 }

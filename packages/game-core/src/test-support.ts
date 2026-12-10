@@ -109,7 +109,7 @@ export function started(
   const pool = options.pool ?? makePool();
   return ok(
     lobby(count, options.settings),
-    { type: 'startGame', pool, seed: options.seed ?? 1 },
+    { type: 'startGame', pool, seed: options.seed ?? 1, startedAt: 1_000 },
     'p0',
   ).state;
 }
@@ -217,7 +217,9 @@ export function expectViewIsSafe(state: GameState, viewerId: PlayerId): void {
     ...hiddenPrompts.filter((id) => json.includes(promptText(id)) || json.includes(`"${id}"`)),
   ];
   expect(leaked).toEqual([]);
-  expect(json).not.toMatch(/"(rng|seed|promptDeck|responseDeck|responseDiscard|promptDiscard)"/);
+  expect(json).not.toMatch(
+    /"(rng|seed|promptDeck|responseDeck|responseDiscard|promptDiscard|log|departed)"/,
+  );
   if (round && !round.winner) {
     const owners = (view.round?.submissions ?? []).filter((submission) => 'playerId' in submission);
     expect(owners).toEqual([]);

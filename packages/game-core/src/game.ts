@@ -1,5 +1,9 @@
 import type { PlayerId, Settings } from '@balgarshtina/protocol';
-import type { GameState } from './types';
+import type { GameLog, GameState } from './types';
+
+export function emptyGameLog(startedAt: number | null = null): GameLog {
+  return { startedAt, rounds: [], departed: [] };
+}
 
 export interface CreateGameOptions {
   hostId: PlayerId;
@@ -28,6 +32,7 @@ export function createGame({ hostId, nickname, settings }: CreateGameOptions): G
     nextSeat: 1,
     nextSubmissionSeq: 0,
     gameOver: null,
+    log: emptyGameLog(),
   };
 }
 
@@ -42,6 +47,7 @@ export function resetToLobby(game: GameState): void {
   game.roundsPlayed = 0;
   game.lastJudgeSeat = null;
   game.gameOver = null;
+  game.log = emptyGameLog();
   for (const player of game.players) {
     player.score = 0;
     player.hand = [];

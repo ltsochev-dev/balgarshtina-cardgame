@@ -48,6 +48,33 @@ export interface GameOver {
   winnerIds: PlayerId[];
 }
 
+export interface PlayRecord {
+  playerId: PlayerId;
+  cardIds: CardId[];
+}
+
+/** A round as it ended: `winnerId` is null when it was skipped or the game ended before a pick. */
+export interface RoundRecord {
+  number: number;
+  judgeId: PlayerId;
+  promptId: CardId;
+  plays: PlayRecord[];
+  winnerId: PlayerId | null;
+}
+
+export interface DepartedPlayer {
+  id: PlayerId;
+  nickname: string;
+  score: number;
+}
+
+/** What game history needs from the current game; the Room saves it when the game is over. */
+export interface GameLog {
+  startedAt: number | null;
+  rounds: RoundRecord[];
+  departed: DepartedPlayer[];
+}
+
 export interface GameState {
   phase: Phase;
   settings: Settings;
@@ -66,6 +93,7 @@ export interface GameState {
   nextSeat: number;
   nextSubmissionSeq: number;
   gameOver: GameOver | null;
+  log: GameLog;
 }
 
 export type Actor = { kind: 'player'; playerId: PlayerId } | { kind: 'timer' } | { kind: 'admin' };
@@ -74,7 +102,7 @@ export type ServerAction =
   | { type: 'playerJoined'; nickname: string }
   | { type: 'playerConnected' }
   | { type: 'playerDisconnected' }
-  | { type: 'startGame'; pool: CardPool; seed: number };
+  | { type: 'startGame'; pool: CardPool; seed: number; startedAt: number };
 
 export type GameAction = Exclude<ClientAction, { type: 'startGame' }> | ServerAction;
 

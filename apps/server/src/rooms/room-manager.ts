@@ -5,7 +5,7 @@ import type {
   RoomCode,
   RoomInfoResponse,
 } from '@balgarshtina/protocol';
-import type { CardSource, RoomContext, RoomLogger, SnapshotStore } from './ports';
+import type { CardSource, GameHistoryStore, RoomContext, RoomLogger, SnapshotStore } from './ports';
 import { newPlayerId, newPlayerToken, newRoomCode, newSeed } from './random';
 import { type JoinResult, Room, type RoomSummary } from './room';
 
@@ -16,6 +16,7 @@ const MAX_CODE_ATTEMPTS = 100;
 export interface RoomManagerOptions {
   cards: CardSource;
   store: SnapshotStore;
+  history: GameHistoryStore;
   log: RoomLogger;
   now?: () => number;
   newRoomCode?: () => RoomCode;
@@ -36,6 +37,7 @@ export class RoomManager {
     this.ctx = {
       cards: options.cards,
       store: options.store,
+      history: options.history,
       log: options.log,
       now: options.now ?? Date.now,
       newSeed: options.newSeed ?? newSeed,
@@ -127,7 +129,10 @@ export class RoomManager {
     this.sweepTimer.unref();
   }
 
-  /** Stops the sweep and waits until every room's latest snapshot is saved; rooms stay restorable. */
+  /**
+   * Stops the sweep and waits until every room's latest snapshot and finished games are saved; rooms
+   * stay restorable.
+   */
   async shutdown(): Promise<void> {
     if (this.sweepTimer) clearInterval(this.sweepTimer);
     this.sweepTimer = null;

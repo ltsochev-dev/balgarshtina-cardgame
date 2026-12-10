@@ -1,5 +1,5 @@
 import type { GameState } from '@balgarshtina/game-core';
-import type { PlayerId } from '@balgarshtina/protocol';
+import type { GameOverReason, PlayerId, Settings } from '@balgarshtina/protocol';
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -133,6 +133,81 @@ export const roomSnapshots = pgTable('room_snapshots', {
   version: integer('version').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const gameEndReasons = [
+  'scoreLimit',
+  'promptsExhausted',
+  'notEnoughPlayers',
+] as const satisfies readonly GameOverReason[];
+
+export const games = pgTable(
+  'games',
+  {
+    id: serial('id').primaryKey(),
+    roomCode: text('room_code').notNull(),
+    locale: varchar('locale', { length: 10 }).notNull(),
+    settings: jsonb('settings').$type<Settings>().notNull(),
+    endReason: text('end_reason', { enum: gameEndReasons }).notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('games_ended_at_idx').on(table.endedAt)],
+);
+
+export const gamePlayers = pgTable(
+  'game_players',
+  {
+    id: serial('id').primaryKey(),
+    gameId: integer('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    playerId: text('player_id').notNull(),
+    nickname: text('nickname').notNull(),
+    score: integer('score').notNull(),
+    isWinner: boolean('is_winner').notNull().default(false),
+    leftEarly: boolean('left_early').notNull().default(false),
+  },
+  (table) => [uniqueIndex('game_players_game_id_player_id_idx').on(table.gameId, table.playerId)],
+);
+
+export const rounds = pgTable(
+  'rounds',
+  {
+    id: serial('id').primaryKey(),
+    gameId: integer('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    judgeId: integer('judge_id')
+      .notNull()
+      .references(() => gamePlayers.id, { onDelete: 'cascade' }),
+    promptCardId: integer('prompt_card_id').notNull(),
+    winnerId: integer('winner_id').references(() => gamePlayers.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('rounds_game_id_number_idx').on(table.gameId, table.number),
+    index('rounds_prompt_card_id_idx').on(table.promptCardId),
+  ],
+);
+
+export const plays = pgTable(
+  'plays',
+  {
+    id: serial('id').primaryKey(),
+    roundId: integer('round_id')
+      .notNull()
+      .references(() => rounds.id, { onDelete: 'cascade' }),
+    gamePlayerId: integer('game_player_id')
+      .notNull()
+      .references(() => gamePlayers.id, { onDelete: 'cascade' }),
+    cardIds: integer('card_ids').array().notNull(),
+    won: boolean('won').notNull().default(false),
+  },
+  (table) => [
+    index('plays_round_id_idx').on(table.roundId),
+    index('plays_game_player_id_idx').on(table.gamePlayerId),
+  ],
+);
 
 export const packsRelations = relations(packs, ({ many }) => ({
   locales: many(packLocales),

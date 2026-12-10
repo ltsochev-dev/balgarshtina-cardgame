@@ -1,5 +1,13 @@
 import type { GameState } from '@balgarshtina/game-core';
-import type { CardPool, PlayerId, RoomCode, Settings } from '@balgarshtina/protocol';
+import type {
+  CardId,
+  CardPool,
+  GameOverReason,
+  Locale,
+  PlayerId,
+  RoomCode,
+  Settings,
+} from '@balgarshtina/protocol';
 
 export interface RoomSocket {
   send(data: string): void;
@@ -19,6 +27,44 @@ export interface SnapshotStore {
   loadAll(): Promise<RoomSnapshot[]>;
 }
 
+export interface FinishedGamePlayer {
+  playerId: PlayerId;
+  nickname: string;
+  score: number;
+  isWinner: boolean;
+  leftEarly: boolean;
+}
+
+export interface FinishedGamePlay {
+  playerId: PlayerId;
+  cardIds: CardId[];
+  won: boolean;
+}
+
+export interface FinishedGameRound {
+  number: number;
+  judgeId: PlayerId;
+  promptId: CardId;
+  winnerId: PlayerId | null;
+  plays: FinishedGamePlay[];
+}
+
+/** One game that reached gameOver, as game history stores it. */
+export interface FinishedGame {
+  roomCode: RoomCode;
+  locale: Locale;
+  settings: Settings;
+  endReason: GameOverReason;
+  startedAt: number;
+  endedAt: number;
+  players: FinishedGamePlayer[];
+  rounds: FinishedGameRound[];
+}
+
+export interface GameHistoryStore {
+  saveGame(game: FinishedGame): Promise<void>;
+}
+
 export type PoolFilter = Pick<Settings, 'locale' | 'packIds' | 'nsfw'>;
 
 export interface CardSource {
@@ -33,6 +79,7 @@ export interface RoomLogger {
 export interface RoomContext {
   cards: CardSource;
   store: SnapshotStore;
+  history: GameHistoryStore;
   log: RoomLogger;
   now: () => number;
   newSeed: () => number;

@@ -10,7 +10,7 @@ import type {
 } from '@balgarshtina/protocol';
 import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
 import { drawCards, hasEnoughCards, loadDecks } from './decks';
-import { resetToLobby } from './game';
+import { emptyGameLog, resetToLobby } from './game';
 import { isMidGame, removePlayer } from './membership';
 import { findPlayer, normalizeNickname } from './players';
 import {
@@ -18,6 +18,7 @@ import {
   clearRound,
   currentPrompt,
   endGame,
+  recordRound,
   skipRound,
   startRound,
 } from './round';
@@ -93,7 +94,7 @@ export function updateSettings(turn: Turn, patch: SettingsPatch): Outcome {
   return undefined;
 }
 
-export function startGame(turn: Turn, pool: CardPool, seed: number): Outcome {
+export function startGame(turn: Turn, pool: CardPool, seed: number, startedAt: number): Outcome {
   const { game, events } = turn;
   if (!actingPlayer(turn)) return 'PLAYER_NOT_FOUND';
   if (game.phase !== 'lobby') return 'WRONG_PHASE';
@@ -101,6 +102,7 @@ export function startGame(turn: Turn, pool: CardPool, seed: number): Outcome {
   if (game.players.length < MIN_PLAYERS) return 'NOT_ENOUGH_PLAYERS';
   if (!hasEnoughCards(pool, game.players.length, game.settings)) return 'NOT_ENOUGH_CARDS';
   game.rng = seed >>> 0;
+  game.log = emptyGameLog(startedAt);
   loadDecks(game, pool);
   events.push({ type: 'gameStarted' });
   startRound(game, events);
@@ -185,6 +187,7 @@ export function pick(turn: Turn, submissionId: SubmissionId): Outcome {
   if (!winner) return 'SUBMISSION_NOT_FOUND';
   winner.score += 1;
   round.winner = { playerId: winner.id, submissionId: submission.id };
+  recordRound(game, round);
   events.push({
     type: 'roundWon',
     playerId: winner.id,

@@ -12,7 +12,7 @@ import {
 } from 'adminjs';
 import { asc, count, eq } from 'drizzle-orm';
 import type { Database } from '../db/client';
-import { cardRequestStatuses, cards, cardTypes, packs } from '../db/schema';
+import { cardRequestStatuses, cards, cardTypes, gameEndReasons, packs } from '../db/schema';
 import { type CardFieldErrors, prepareCardFields } from './card-fields';
 import { approveCardRequest, type ReviewError, rejectCardRequest } from './card-request-review';
 import { Components } from './component-loader';
@@ -36,6 +36,14 @@ export interface ResourceDeps {
 
 const content = { name: 'Съдържание', icon: 'Book' };
 const access = { name: 'Достъп', icon: 'Lock' };
+const history = { name: 'История', icon: 'Archive' };
+
+const READ_ONLY = {
+  new: { isAccessible: false },
+  edit: { isAccessible: false },
+  delete: { isAccessible: false },
+  bulkDelete: { isAccessible: false },
+};
 
 const PENDING_SEARCH = '?filters.status=pending';
 
@@ -310,6 +318,61 @@ function cardRequestResource(deps: ResourceDeps): ResourceWithOptions {
   };
 }
 
+/** Finished games are written only by the server; the admin reads them. */
+function historyResources(tables: AdminTables): ResourceWithOptions[] {
+  return [
+    {
+      resource: tables.table('games'),
+      options: {
+        navigation: history,
+        sort: { sortBy: 'ended_at', direction: 'desc' },
+        listProperties: ['id', 'room_code', 'locale', 'end_reason', 'started_at', 'ended_at'],
+        filterProperties: ['room_code', 'locale', 'end_reason', 'started_at', 'ended_at'],
+        properties: {
+          end_reason: {
+            availableValues: gameEndReasons.map((value) => ({ value, label: value })),
+          },
+          settings: { type: 'key-value', isVisible: { list: false, show: true, filter: false } },
+        },
+        actions: READ_ONLY,
+      },
+    },
+    {
+      resource: tables.table('game_players'),
+      options: {
+        navigation: history,
+        sort: { sortBy: 'id', direction: 'desc' },
+        listProperties: ['id', 'game_id', 'nickname', 'score', 'is_winner', 'left_early'],
+        filterProperties: ['game_id', 'nickname', 'is_winner', 'left_early'],
+        properties: { nickname: { isTitle: true } },
+        actions: READ_ONLY,
+      },
+    },
+    {
+      resource: tables.table('rounds'),
+      options: {
+        navigation: history,
+        sort: { sortBy: 'id', direction: 'desc' },
+        listProperties: ['id', 'game_id', 'number', 'judge_id', 'prompt_card_id', 'winner_id'],
+        filterProperties: ['game_id', 'prompt_card_id', 'judge_id', 'winner_id'],
+        properties: { prompt_card_id: { reference: 'cards' } },
+        actions: READ_ONLY,
+      },
+    },
+    {
+      resource: tables.table('plays'),
+      options: {
+        navigation: history,
+        sort: { sortBy: 'id', direction: 'desc' },
+        listProperties: ['id', 'round_id', 'game_player_id', 'card_ids', 'won'],
+        filterProperties: ['round_id', 'game_player_id', 'won'],
+        properties: { card_ids: { reference: 'cards', isArray: true } },
+        actions: READ_ONLY,
+      },
+    },
+  ];
+}
+
 export function adminResources(deps: ResourceDeps): ResourceWithOptions[] {
   const { tables, db } = deps;
   return [
@@ -406,5 +469,6 @@ export function adminResources(deps: ResourceDeps): ResourceWithOptions[] {
         },
       },
     },
+    ...historyResources(tables),
   ];
 }

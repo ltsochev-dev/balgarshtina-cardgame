@@ -17,6 +17,9 @@ export function removePlayer(
 ): void {
   const player = findPlayer(game, playerId);
   if (!player) return;
+  if (isMidGame(game)) {
+    game.log.departed.push({ id: player.id, nickname: player.nickname, score: player.score });
+  }
   discardResponses(game, player.hand);
   game.players = game.players.filter((other) => other.id !== playerId);
   events.push({ type: reason, playerId });
