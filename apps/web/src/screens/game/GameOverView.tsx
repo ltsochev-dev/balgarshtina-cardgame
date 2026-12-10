@@ -1,9 +1,11 @@
 import type { PlayerView } from '@balgarshtina/protocol';
 import { Trophy } from 'lucide-react';
+import { motion } from 'motion/react';
 import { Avatar } from '@/components/Avatar';
 import { PromptCard } from '@/components/Cards';
 import { Button } from '@/components/ui/button';
 import { sendAction } from '@/game/store';
+import { CARD_SPRING } from '@/lib/card-motion';
 import { GAME_OVER_REASONS, plural } from '@/lib/messages';
 import { me, nicknameOf } from '@/lib/players';
 import { cn } from '@/lib/utils';
@@ -33,7 +35,13 @@ export function GameOverView({ view }: { view: PlayerView }) {
       <PhaseBody>
         <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4 md:gap-5 md:py-6">
           <div className="flex flex-col items-center gap-2 text-center">
-            <Trophy className="size-8 text-accent md:size-10" />
+            <motion.div
+              initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              transition={{ ...CARD_SPRING, delay: 0.1 }}
+            >
+              <Trophy className="size-8 text-accent md:size-10" />
+            </motion.div>
             <h1 className="m-0 font-display text-2xl font-bold md:text-3xl">
               {winnersTitle(view)}
             </h1>
@@ -59,8 +67,11 @@ export function GameOverView({ view }: { view: PlayerView }) {
             {ranked.map((player, index) => {
               const isMe = player.id === view.playerId;
               return (
-                <li
+                <motion.li
                   key={player.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: 0.15 + index * 0.05 }}
                   className={cn(
                     'flex items-center gap-3 rounded-2xl px-3 py-2.5',
                     winnerIds.has(player.id)
@@ -79,7 +90,7 @@ export function GameOverView({ view }: { view: PlayerView }) {
                   <span className="font-display text-lg font-bold">
                     {plural(player.score, 'точка', 'точки')}
                   </span>
-                </li>
+                </motion.li>
               );
             })}
           </ol>

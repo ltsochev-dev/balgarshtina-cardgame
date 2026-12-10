@@ -1,3 +1,4 @@
+import { MotionConfig } from 'motion/react';
 import { MessageScreen } from '@/components/Screen';
 import { SuggestCardDialog } from '@/components/SuggestCardDialog';
 import { Toaster } from '@/components/Toaster';
@@ -22,10 +23,10 @@ function CurrentScreen() {
 
 export function App() {
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <CurrentScreen />
       <SuggestCardDialog />
       <Toaster />
-    </>
+    </MotionConfig>
   );
 }

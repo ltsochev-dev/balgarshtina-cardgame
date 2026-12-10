@@ -16,6 +16,7 @@ export function Avatar({
   return (
     <div
       aria-hidden="true"
+      data-avatar={player.id}
       className={cn(
         'flex size-10 shrink-0 items-center justify-center rounded-full text-base font-extrabold text-background',
         !player.online && 'opacity-40',

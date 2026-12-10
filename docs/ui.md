@@ -55,24 +55,30 @@ Text-heavy cards, few elements, responsive layout, forms and accessibility all f
 
 ## Animations
 
-- **Motion** (formerly Framer Motion). Only animate `transform` and `opacity` so it stays smooth on cheap Android phones. Respect `prefers-reduced-motion` (`useReducedMotion`).
-- **Fanned hand:** each card rotates `offset × spread` around a point below the card (`transform-origin: 50% 120–130%`), with a slight arc `y = offset² × k`. The selected card lifts and comes to the front.
-- **Throwing a card:** `layoutId={card.id}` on the hand card and the table card, inside `<LayoutGroup>`, so Motion animates it across (FLIP). Use a spring and a small random rotation on the table.
-- **Other players' cards:** a card back flies in from that player's avatar (`initial` taken from the avatar's `getBoundingClientRect()`).
-- **Flip:** a parent with `perspective`, an inner element with `transform-style: preserve-3d` and `rotateY(0 → 180deg)`, two faces with `backface-visibility: hidden`, the front face pre-rotated by 180deg.
-- **Pick-2 submissions:** a stack of two cards; flip it, then fan the second card out.
-- **Extras:** short sounds on throw and flip; `navigator.vibrate` on reveal (Android only).
-- **Tapping** to select and play is the main interaction on phones; dragging is optional.
+- **Motion** (formerly Framer Motion, imported from `motion/react`). Only `transform` and `opacity` are animated, so it stays smooth on cheap Android phones; shadows and the dimmed hand switch instantly.
+  `App` wraps everything in `<MotionConfig reducedMotion="user">`: with `prefers-reduced-motion` every transform jumps to its end and only opacity fades. Springs and the pure pose math live in `lib/card-motion.ts` (tested).
+- **Fanned hand** (`components/Hand.tsx`): `fanLayout` (`lib/hand-layout.ts`) gives each card `left`, `y`, `rotate` and `z`, and Motion springs to them (`left` as `x`). Each card rotates `offset × spread` around a point below it (`originY` 1.2 on desktop, 1.3 on phones), with a slight arc `y = offset² × k`. The selected card lifts and comes to the front.
+  Cards sit at `left: 0` and move with `x`, so when cards leave the hand the rest slide together. A new hand is dealt in from below, one card after another.
+- **Throwing a card:** the hand card and the player's own card on the pile share `layoutId={card.id}` inside a `<LayoutGroup>` (`SubmittingView`). When the snapshot moves the card from `hand` to `round.mySubmission`, Motion animates it across (FLIP) with a spring.
+  On the pile it keeps a small tilt from `tableTilt(card.id)`, a hash of the id, so it is the same on every render and every client.
+- **Other players' cards** (`components/CardPile.tsx`): when a player's `hasSubmitted` turns on, a card back flies to the pile from that player's avatar (`[data-avatar]`, the first one that is visible on screen, so the side list on desktop and the strip on phones both work).
+  If the avatar is off screen it drops in from above instead. Backs that were already there when the screen opened don't move. The pile shows the last six backs in the order they arrived, each tilted by `tableTilt(playerId)`.
+- **Flip** (`JudgingView`): a parent with `perspective`, an inner element whose `rotateY` Motion springs from 0 to 180deg (`transform-style: preserve-3d`), two faces with `backface-visibility: hidden`, the front face pre-rotated by 180deg. Cards already face up when the screen opens don't flip again.
+- **Pick-2 submissions:** a stack, the second card peeking out from under the first. On reveal the stack flips, then the second card fans down by `STACK_SHIFT` (48%) of a card's height, so both texts can be read; the slot reserves that height from the start, so nothing jumps.
+- **Round winner:** the winning submission lifts and grows a little, the others fade to 55%, and the tag under each card fades in.
+- **Phase changes:** `GameScreen` cross-fades between submitting, judging (with the round result) and game over with `AnimatePresence mode="wait"`; game over pops the trophy and lists the scores one row after another.
+- **Tapping** to select and play is the main interaction on phones; dragging is optional and not built.
+- **No sounds or vibration** for now.
 
 ## Client (`apps/web`)
 
-React 19 + Vite, Tailwind v4, shadcn-style components on `radix-ui` for the lobby, dialogs and settings. The game table uses its own components; Motion comes with the animation pass.
+React 19 + Vite, Tailwind v4, shadcn-style components on `radix-ui` for the lobby, dialogs and settings. The game table uses its own components, animated with Motion (see Animations).
 The built client is served by Fastify through `@fastify/static` (`apps/server/src/http/web-client.ts`); `WEB_DIST_DIR` overrides where it looks (default `apps/web/dist`).
 
 ```
-src/lib/        pure helpers with tests: router, storage, prompt filling, fan layout, hand selection, packs, player status, API client
+src/lib/        pure helpers with tests: router, storage, prompt filling, fan layout, card motion poses, hand selection, packs, player status, API client
 src/game/       connection.ts (socket, backoff, close codes) and store.ts (zustand: latest view, status, toasts from events)
-src/components/ shared pieces: cards, hand, players list, pack picker, room header, ui/ (button, dialog, menu, switch, checkbox)
+src/components/ shared pieces: cards, hand, card pile, players list, pack picker, room header, ui/ (button, dialog, menu, switch, checkbox)
 src/screens/    Home, Create, Room (join form + connection states), Lobby, Game (+ game/: submitting, judging, game over)
 ```
 
@@ -82,4 +88,4 @@ A room link without a stored seat shows the join form (room info from `GET /api/
 **Local storage:** `balgarshtina.sessions` maps a room code to `{ playerId, playerToken, savedAt, pendingSettings? }` (newest 20 kept);
 `balgarshtina.nickname` pre-fills the name field. Close codes 4001–4005 forget the seat (4000 offers "Играй тук" instead); any other close reconnects with backoff (0.3 s → 8 s), and again at once when the tab becomes visible or the network returns.
 
-**Not done yet:** Motion animations, sounds, undoing a played card (the protocol has no action for it), English UI.
+**Not done yet:** sounds and vibration, undoing a played card (the protocol has no action for it), English UI.

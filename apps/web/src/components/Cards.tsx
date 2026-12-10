@@ -123,34 +123,3 @@ export function CardBack({ className, children }: { className?: string; children
     </div>
   );
 }
-
-const PILE_ROTATIONS = [-6, 5, -2, 7, -4, 3];
-
-export function CardPile({ count, total }: { count: number; total: number }) {
-  const shown = Math.min(count, PILE_ROTATIONS.length);
-  return (
-    <div className="flex flex-col items-center gap-2.5">
-      <div className="relative h-[clamp(5.5rem,16dvh,7.75rem)] w-[clamp(4.25rem,12dvh,6rem)] md:h-[clamp(8rem,26dvh,13.75rem)] md:w-[clamp(6.25rem,20dvh,10.5rem)]">
-        {count === 0 && (
-          <div className="absolute inset-2 rounded-xl border-2 border-dashed border-border md:inset-2.5" />
-        )}
-        {PILE_ROTATIONS.slice(0, shown).map((rotation) => (
-          <div
-            key={rotation}
-            aria-hidden="true"
-            className="absolute inset-2 rounded-[10px] shadow-[0_10px_24px_rgba(0,0,0,.35)] md:inset-2.5 md:rounded-[14px]"
-            style={{ transform: `rotate(${rotation}deg)` }}
-          >
-            <CardBack className="[&>span]:text-2xl md:[&>span]:text-4xl" />
-          </div>
-        ))}
-      </div>
-      <div className="text-center text-xs text-muted md:text-sm">
-        <strong className="text-foreground">
-          {count} от {total}
-        </strong>{' '}
-        изиграха
-      </div>
-    </div>
-  );
-}

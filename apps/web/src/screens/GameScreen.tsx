@@ -1,5 +1,6 @@
 import type { PlayerView } from '@balgarshtina/protocol';
 import { Check } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Avatar } from '@/components/Avatar';
 import { PlayersList } from '@/components/PlayersList';
 import { RoomHeader } from '@/components/RoomHeader';
@@ -51,6 +52,12 @@ function AvatarStrip({ view }: { view: PlayerView }) {
   );
 }
 
+function sceneKey(view: PlayerView): string {
+  const round = view.round?.number ?? 0;
+  if (view.phase === 'judging' || view.phase === 'roundResult') return `judging-${round}`;
+  return `${view.phase}-${round}`;
+}
+
 export function GameScreen({ code, view }: { code: string; view: PlayerView }) {
   const round = view.round;
   const info = round ? (
@@ -75,13 +82,24 @@ export function GameScreen({ code, view }: { code: string; view: PlayerView }) {
         </aside>
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <AvatarStrip view={view} />
-          {view.phase === 'submitting' && round && (
-            <SubmittingView key={round.number} view={view} round={round} />
-          )}
-          {(view.phase === 'judging' || view.phase === 'roundResult') && round && (
-            <JudgingView key={round.number} view={view} round={round} />
-          )}
-          {view.phase === 'gameOver' && <GameOverView view={view} />}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={sceneKey(view)}
+              className="flex min-h-0 flex-1 flex-col"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+            >
+              {view.phase === 'submitting' && round && (
+                <SubmittingView key={round.number} view={view} round={round} />
+              )}
+              {(view.phase === 'judging' || view.phase === 'roundResult') && round && (
+                <JudgingView key={round.number} view={view} round={round} />
+              )}
+              {view.phase === 'gameOver' && <GameOverView view={view} />}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
     </div>
