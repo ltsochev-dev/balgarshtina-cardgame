@@ -60,6 +60,7 @@ admin_users   id, email unique, password_hash (argon2), created_at
 room_snapshots  code text pk, state jsonb, version int, updated_at timestamptz
 ```
 
+`state` holds `{ game: GameState, tokenHashes: { [sha256(token)]: playerId } }` (`RoomSnapshot` in `apps/server/src/rooms/ports.ts`, minus `code` and `version`).
 Written asynchronously after each action, and all at once on `SIGTERM`. Loaded when the server starts. Deleted when a room is cleaned up.
 
 ## Game history (add once games are running)
