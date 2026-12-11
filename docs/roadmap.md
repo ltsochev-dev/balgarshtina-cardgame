@@ -56,8 +56,16 @@ Done. The file format and how it is read are in [protocol.md](protocol.md#pack-f
 
 With feature 6 the question of where packs come from is mostly answered: packs are `.pack.json` files, written as drafts for review and imported through the admin or the CLI. The database stays the source of truth, and an export brings a pack back out for bulk edits.
 
-Still open:
+First drafts are in `apps/server/src/db/seed/packs/`, so a fresh database gets them too (the seeder only creates missing packs, so it never overwrites a pack the admin has edited; after that the export is the current version):
 
-- Do new packs also go in `db/seed/packs/` so a fresh database gets them, or does the seeder keep only `base`? (If they do, the file in git is only the first version once the admin edits the pack; the export is the current one.)
-- Which themes, how many cards per pack (about one prompt per three responses is a good ratio), and which packs are 18+.
+| Slug                  | Name              | 18+ | Prompts | Responses |
+| --------------------- | ----------------- | --- | ------- | --------- |
+| `nashensko`           | Нашенско          | no  | 30      | 84        |
+| `politika`            | Политика и избори | no  | 30      | 80        |
+| `mrasni-raboti`       | Мръсни работи     | yes | 29      | 80        |
+| `rakia-i-kupon`       | Ракия и купон     | yes | 27      | 74        |
+| `ofis-i-burokratsiya` | Офис и бюрокрация | no  | 20      | 64        |
+
+Card ids are `<pack prefix>-p001` / `-r001`, so a re-import with `--update` updates cards in place. Still open: play-test them, then trim the weak cards and grow the packs to about 40 prompts and 120 responses each.
+
 - Cards are our own. Packs are not built from Cards Against Humanity's cards: copying them would make this a copy of their game, their licence (CC BY-NC-SA) forbids any commercial use and binds every derived pack, and their American references don't work in Bulgarian.
