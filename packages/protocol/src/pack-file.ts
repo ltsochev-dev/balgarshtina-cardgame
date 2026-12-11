@@ -18,10 +18,11 @@ const cardTextSchema = z
   .transform(normalizeCardText)
   .pipe(z.string().min(1).max(PACK_CARD_TEXT_MAX_LENGTH));
 
-const packTextSchema = z
-  .string()
-  .transform((raw) => raw.normalize('NFC').replace(/\s+/gu, ' ').trim())
-  .pipe(z.string().min(1).max(500));
+export function normalizePackText(raw: string): string {
+  return raw.normalize('NFC').replace(/\s+/gu, ' ').trim();
+}
+
+const packTextSchema = z.string().transform(normalizePackText).pipe(z.string().min(1).max(500));
 
 /** Text per locale. Bulgarian is required: it goes into `cards.text`. A missing locale means "not in that language". */
 const cardTextsSchema = z.strictObject({ bg: cardTextSchema, en: cardTextSchema.optional() });

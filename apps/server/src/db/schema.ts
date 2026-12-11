@@ -58,10 +58,12 @@ export const cards = pgTable(
     text: text('text').notNull(),
     nsfw: boolean('nsfw').notNull().default(false),
     active: boolean('active').notNull().default(true),
+    importId: text('import_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('cards_pack_id_idx').on(table.packId),
+    uniqueIndex('cards_pack_id_import_id_idx').on(table.packId, table.importId),
     check(
       'cards_type_pick_draw',
       sql`(${table.type} = 'prompt' AND ${table.pick} BETWEEN 1 AND 3 AND ${table.draw} >= 0)
