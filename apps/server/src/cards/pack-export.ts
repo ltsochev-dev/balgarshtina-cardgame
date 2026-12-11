@@ -14,7 +14,7 @@ import type { StoredCard, Translations } from './pack-plan';
 
 export interface PackExportOptions {
   /** Written as `$schema`, so an editor checks the file; left out when unknown. */
-  schemaUrl?: string;
+  schemaUrl?: string | undefined;
 }
 
 /** `c<dbId>`, or `c<dbId>-2`, `-3`… when another card of the pack already has that id. */
