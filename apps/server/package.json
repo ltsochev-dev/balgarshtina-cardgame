@@ -13,6 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file-if-exists=.env src/db/seed/index.ts",
+    "cards:import": "tsx --env-file-if-exists=.env src/cli/cards-import.ts",
+    "cards:export": "tsx --env-file-if-exists=.env src/cli/cards-export.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

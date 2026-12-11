@@ -2,6 +2,7 @@ import AdminJSFastify from '@adminjs/fastify';
 import { Adapter, Database as SqlDatabase, Resource as SqlResource } from '@adminjs/sql';
 import AdminJS from 'adminjs';
 import type { FastifyInstance, onRequestHookHandler } from 'fastify';
+import { importPack } from '../cards/pack-import';
 import type { Database } from '../db/client';
 import type { RoomManager } from '../rooms';
 import { authenticateAdmin } from './authenticate';
@@ -9,6 +10,7 @@ import { cardStatsHandler } from './card-stats';
 import { Components } from './component-loader';
 import { liveRoomsHandler } from './live-rooms';
 import { ADMIN_ROOT_PATH, baseAdminOptions } from './options';
+import { PACK_IMPORT_BODY_LIMIT_BYTES, packImportHandler } from './pack-import-page';
 import { PostgresCardStats } from './postgres-card-stats';
 import { adminResources } from './resources';
 
@@ -16,6 +18,8 @@ AdminJS.registerAdapter({ Database: SqlDatabase, Resource: SqlResource });
 
 export const ADMIN_LOGIN_RATE_LIMIT = { max: 10, timeWindow: '15 minutes' };
 const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+/** Pages post to this route; "Импорт на тесте" sends a whole pack file, over Fastify's 1 MiB default. */
+const PAGE_API_PATH = `${ADMIN_ROOT_PATH}/api/pages/:pageName`;
 
 export interface AdminDeps {
   databaseUrl: string;
@@ -68,6 +72,17 @@ export async function registerAdmin(app: FastifyInstance, deps: AdminDeps): Prom
         icon: 'BarChart2',
         handler: cardStatsHandler(new PostgresCardStats(deps.db)),
       },
+      packImport: {
+        component: Components.PackImport,
+        icon: 'Upload',
+        handler: packImportHandler(
+          {
+            importPack: (file, options) => importPack(deps.db, file, options),
+            reloadCatalog: deps.reloadCatalog,
+          },
+          app.log,
+        ),
+      },
     },
     locale: {
       language: 'en',
@@ -86,8 +101,12 @@ export async function registerAdmin(app: FastifyInstance, deps: AdminDeps): Prom
             rounds: 'Рундове',
             plays: 'Изиграни карти',
           },
-          actions: { approve: 'Одобри', reject: 'Отхвърли' },
-          pages: { liveRooms: 'Игри на живо', cardStats: 'Статистика на картите' },
+          actions: { approve: 'Одобри', reject: 'Отхвърли', exportPack: 'Експорт' },
+          pages: {
+            liveRooms: 'Игри на живо',
+            cardStats: 'Статистика на картите',
+            packImport: 'Импорт на тесте',
+          },
           properties: {
             pack_id: 'Тесте',
             card_id: 'Карта',
@@ -132,6 +151,7 @@ export async function registerAdmin(app: FastifyInstance, deps: AdminDeps): Prom
             card_ids: 'Карти',
             won: 'Спечели',
             votes: 'Гласове',
+            import_id: 'id във файла',
           },
         },
       },
@@ -144,6 +164,9 @@ export async function registerAdmin(app: FastifyInstance, deps: AdminDeps): Prom
     scope.addHook('onRoute', (route) => {
       if (route.url === baseAdminOptions.loginPath && route.method === 'POST') {
         route.onRequest = [route.onRequest ?? [], limitLogins].flat();
+      }
+      if (route.url === PAGE_API_PATH && route.method === 'POST') {
+        route.bodyLimit = PACK_IMPORT_BODY_LIMIT_BYTES;
       }
     });
     await AdminJSFastify.buildAuthenticatedRouter(

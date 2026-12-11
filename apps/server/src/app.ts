@@ -19,6 +19,7 @@ import type { Env } from './env';
 import { type CardReloadResult, cardReloadRoutes } from './http/card-reload';
 import { cardRequestRoutes } from './http/card-requests';
 import { registerErrorHandler } from './http/errors';
+import { registerPackSchema } from './http/pack-schema';
 import { packRoutes } from './http/packs';
 import { roomRoutes } from './http/rooms';
 import { hasWebClient, registerWebClient } from './http/web-client';
@@ -101,6 +102,7 @@ export async function buildApp(env: Env) {
   app.get('/healthz', { schema: { response: { 200: healthResponseSchema } } }, async () => ({
     ok: true as const,
   }));
+  registerPackSchema(app);
   await app.register(roomRoutes, { prefix: '/api', manager });
   await app.register(packRoutes, { prefix: '/api', packs: cardCatalog });
   await app.register(cardRequestRoutes, {

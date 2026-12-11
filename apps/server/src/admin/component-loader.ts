@@ -11,6 +11,8 @@ export const Components = {
   Dashboard: componentLoader.add('Dashboard', `${componentsFolder}/Dashboard`),
   LiveRooms: componentLoader.add('LiveRooms', `${componentsFolder}/LiveRooms`),
   CardStats: componentLoader.add('CardStats', `${componentsFolder}/CardStats`),
+  PackImport: componentLoader.add('PackImport', `${componentsFolder}/PackImport`),
+  PackExport: componentLoader.add('PackExport', `${componentsFolder}/PackExport`),
   ReviewCardRequest: componentLoader.add(
     'ReviewCardRequest',
     `${componentsFolder}/ReviewCardRequest`,

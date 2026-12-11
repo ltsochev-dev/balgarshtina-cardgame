@@ -1,29 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { MIN_ADMIN_PASSWORD_LENGTH } from '../../admin/password';
 import { loadEnv } from '../../env';
 import { createDatabase } from '../client';
 import { runMigrations } from '../migrate';
-import { convertLegacyCards } from './legacy-cards';
 import { askHidden, askLine, canPrompt } from './prompt';
 import { type AdminCredentials, seedAdmin } from './seed-admin';
-import { type SeedPack, seedPack } from './seed-pack';
+import { readSeedPackFiles, seedPacks } from './seed-packs';
 
 const DEFAULT_ADMIN_EMAIL = 'admin@balgarshtina.local';
-
-async function basePack(): Promise<SeedPack> {
-  const legacy: unknown = JSON.parse(
-    await readFile(new URL('./legacy-cards.json', import.meta.url), 'utf8'),
-  );
-  return {
-    slug: 'base',
-    name: 'Основно тесте',
-    description: null,
-    nsfw: false,
-    sortOrder: 0,
-    cards: convertLegacyCards(legacy),
-  };
-}
 
 function generatedPassword(): string {
   const password = randomBytes(18).toString('base64url');
@@ -66,13 +50,13 @@ const database = createDatabase(env.DATABASE_URL, (err) => console.error(err));
 try {
   await runMigrations(database.db);
 
-  const pack = await basePack();
-  const packResult = await seedPack(database.db, pack);
-  console.log(
-    packResult.status === 'created'
-      ? `Pack "${pack.slug}" created with ${packResult.cardCount} cards`
-      : `Pack "${pack.slug}" already exists; nothing changed`,
-  );
+  for (const result of await seedPacks(database.db, await readSeedPackFiles())) {
+    console.log(
+      result.status === 'created'
+        ? `Pack "${result.slug}" created from ${result.name} with ${result.cardCount} cards`
+        : `Pack "${result.slug}" already exists; ${result.name} changed nothing`,
+    );
+  }
 
   const adminResult = await seedAdmin(database.db, adminCredentials);
   console.log(

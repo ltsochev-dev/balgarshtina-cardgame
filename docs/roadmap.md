@@ -10,7 +10,7 @@ The other docs describe only what exists: when a feature ships, move its rules i
 | 3   | Game over screen with confetti | game-core (awards), protocol, web                                                       | 1, 2                  | ✅ Done |
 | 4   | "Everyone votes" mode          | game-core, protocol, web, history schema, admin card stats                              | 2                     | ✅ Done |
 | 5   | Spectator and TV view          | game-core (public view), server (Room, gateway), web                                    | 4                     |         |
-| 6   | Pack file format and importer  | protocol (schema), server (importer, CLI, seeder), admin (import, export), cards schema | can be built any time |         |
+| 6   | Pack file format and importer  | protocol (schema), server (importer, CLI, seeder), admin (import, export), cards schema | can be built any time | ✅ Done |
 | —   | More packs                     | content: themes and drafts, see [More packs](#more-packs)                               | 6                     |         |
 
 Each feature is one branch, with tests in `game-core` first (feature 6: in `protocol` and the importer).
@@ -48,71 +48,9 @@ One screen for people who watch: put the game on a TV while everyone plays on th
 - **Lobby:** the invite panel gets "Отвори на телевизор", which opens `/KQZP/tv`.
 - **Wake lock:** the TV view asks for a screen wake lock (`navigator.wakeLock`) so the screen doesn't sleep.
 
-## 6. Pack file format and importer
+## 6. Pack file format and importer ✅
 
-One versioned JSON format for packs, read by every way cards come in: the seeder, a CLI against any database, and an import page in the admin. The admin can also export a pack in the same format, so a file is never a dead end: export, edit, import again.
-
-### The file
-
-```json
-{
-  "$schema": "https://<host>/pack.schema.json",
-  "format": "balgarshtina.pack",
-  "version": 1,
-  "pack": {
-    "slug": "office",
-    "name": { "bg": "Офисът", "en": "The Office" },
-    "description": { "bg": "Колеги, срещи и кафемашината." },
-    "nsfw": false,
-    "sortOrder": 10
-  },
-  "prompts": [
-    {
-      "id": "p1",
-      "text": { "bg": "Шефът ми каза, че повишението зависи от ___." }
-    },
-    {
-      "id": "p2",
-      "text": { "bg": "___ + ___ = годишна оценка." },
-      "draw": 1,
-      "nsfw": true
-    }
-  ],
-  "responses": [
-    { "id": "r1", "text": { "bg": "Кафемашината на третия етаж" } },
-    "Колега, който отговаря на всички"
-  ]
-}
-```
-
-- **`format` and `version`** say what the file is and which version of the format it uses. `version` is a whole number that goes up only when the format changes in a way an old importer can't read.
-- **Texts are per locale** (`{ "bg": "…", "en": "…" }`), matching `cards.text` (Bulgarian) and `card_locales` (the rest). `bg` is required, since `cards.text` is Bulgarian. A missing locale means the card isn't in that language (the translation rule: never fall back).
-- **No `pick`:** it comes from the blanks (`countBlanks`), as in the admin (decision 70). Every locale of a prompt must have the same number of blanks, 1–3.
-- **`draw`** (default 0) and **`nsfw`** (default: the pack's `nsfw`) are optional.
-- **`id`** is the card's stable id inside this pack (any string, unique per pack, for example `p1`). It is what lets a second import update cards instead of duplicating them. A card can also be a plain string (Bulgarian text only, no id) for quick drafts; such cards are always added as new, and get an id assigned that an export then shows.
-- **The schema** lives in `packages/protocol` (`pack-file.ts`, zod), so the server, the admin and tests share it. `z.toJSONSchema` writes `pack.schema.json`, served by the server, so editors autocomplete and check a file that sets `$schema`.
-
-### Versions
-
-- The importer reads every version it knows. Each format change adds a pure `upgrade` step from version N to N+1 (tested), and a file is upgraded step by step to the latest before it is checked. Writers (export, drafts) always write the latest version.
-- A file with a newer `version` than the server knows is refused with a clear message ("this file needs a newer server") rather than half-imported.
-- The format version is separate from the database schema: a migration doesn't change the format unless the file needs new fields.
-
-### Importing
-
-- **Cards remember where they came from:** a new column `cards.import_id` (text, null for cards made in the admin), unique per pack. Migration.
-- **Create:** a slug the database doesn't have becomes a new pack with all its cards.
-- **Update** (an existing slug, only when asked for): cards are matched by `id`. New ids are added; changed text, `draw` or `nsfw` are updated (translations too); ids missing from the file are **retired** (`active = false`), never deleted, because history refers to them. Cards made in the admin (no `import_id`) are left alone.
-- **Dry run first:** every import is validated and diffed before anything is written: "12 new, 3 changed, 1 retired, 2 errors". Errors name the card and the problem (`prompts[4] (p5): 2 blanks in bg, 1 in en`). A file with any error imports nothing.
-- **Duplicates:** a card whose text matches an active card in any pack (`cardMatchKey`, as for suggestions) is a warning in the dry run, not an error, since a pack may repeat a card on purpose.
-- **One transaction** per import, then the catalog reloads and running games get `refreshCards` (as after an admin edit).
-- **Limits:** 2 MB and 5000 cards per file.
-
-### Where it is used
-
-- **Admin:** an "Импорт на тесте" page (upload or paste a file, see the dry-run diff, confirm) and an "Експорт" action on every pack. Export writes the latest version with every card's `id`, filling in missing ones.
-- **CLI:** `pnpm --filter @balgarshtina/server cards:import <file> [--update] [--dry-run]` against `DATABASE_URL`, for bulk work and for production from a shell. It prints a reminder to call `POST /api/cards/reload` (or calls it when `CARD_RELOAD_URL` and `CARD_RELOAD_TOKEN` are set).
-- **Seeder:** `db:seed` imports every `db/seed/packs/*.pack.json` whose slug is missing (create only, never update). `base` is converted once from `legacy-cards.json` into `base.pack.json`, and the legacy converter is deleted.
+Done. The file format and how it is read are in [protocol.md](protocol.md#pack-files), the importer, export, CLI, seeder and admin pages in [data-model.md](data-model.md#pack-files), the reasons in [decisions.md](decisions.md) (#112–#129).
 
 ## More packs
 

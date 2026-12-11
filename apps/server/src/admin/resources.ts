@@ -11,6 +11,7 @@ import {
   type ViewHelpers,
 } from 'adminjs';
 import { asc, count, eq } from 'drizzle-orm';
+import { exportPack } from '../cards/pack-export';
 import type { Database } from '../db/client';
 import {
   cardRequestStatuses,
@@ -216,6 +217,38 @@ function packOptions(db: Database) {
     .then((rows) => rows.map(({ value, name, slug }) => ({ value, label: `${name} (${slug})` })));
 }
 
+function schemaUrlOf(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  try {
+    return new URL(value).href;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Writes the pack as a `.pack.json`; the browser sends the schema URL, since it knows the site's origin. */
+function exportPackAction(db: Database) {
+  return {
+    actionType: 'record' as const,
+    icon: 'Download',
+    component: Components.PackExport,
+    handler: async (request: ActionRequest, _response: unknown, context: ActionContext) => {
+      const { currentAdmin, record } = context;
+      if (!record) throw new Error('exportPack needs a record');
+      if (request.method !== 'post') return { record: record.toJSON(currentAdmin) };
+      const file = await exportPack(db, String(record.param('slug')), {
+        schemaUrl: schemaUrlOf(payloadOf(request).schemaUrl),
+      });
+      return file
+        ? { record: record.toJSON(currentAdmin), file }
+        : {
+            record: record.toJSON(currentAdmin),
+            notice: { message: 'Тестето не съществува', type: 'error' as const },
+          };
+    },
+  };
+}
+
 function cardRequestResource(deps: ResourceDeps): ResourceWithOptions {
   const { db, tables } = deps;
   const reload = reloadCatalogAfter(deps);
@@ -416,6 +449,7 @@ export function adminResources(deps: ResourceDeps): ResourceWithOptions[] {
           ...reloadingActions(deps),
           delete: { before: refuseDeletingPackWithCards(db), after: reloadCatalogAfter(deps) },
           bulkDelete: { isAccessible: false },
+          exportPack: exportPackAction(db),
         },
       },
     },
@@ -425,7 +459,7 @@ export function adminResources(deps: ResourceDeps): ResourceWithOptions[] {
         navigation: content,
         sort: { sortBy: 'id', direction: 'desc' },
         listProperties: ['id', 'pack_id', 'type', 'pick', 'text', 'nsfw', 'active'],
-        filterProperties: ['pack_id', 'type', 'pick', 'text', 'nsfw', 'active'],
+        filterProperties: ['pack_id', 'type', 'pick', 'text', 'nsfw', 'active', 'import_id'],
         editProperties: ['pack_id', 'type', 'text', 'draw', 'nsfw', 'active'],
         properties: {
           text: {
@@ -439,6 +473,10 @@ export function adminResources(deps: ResourceDeps): ResourceWithOptions[] {
           },
           nsfw: OPTIONAL,
           active: OPTIONAL,
+          import_id: {
+            isVisible: { list: false, show: true, edit: false, filter: true },
+            description: 'id на картата във файла на тестето; празно за карти, създадени тук.',
+          },
           created_at: { isVisible: { list: false, show: true, edit: false, filter: false } },
         },
         actions: reloadingActions(deps, validateCard),

@@ -10,6 +10,7 @@ WebSocket messages are JSON. Raw `ws` through `@fastify/websocket`; no Socket.IO
 | `ws.ts`                  | WebSocket path, query, close codes, client and server messages, parsers                                                                                                          |
 | `http.ts`                | HTTP request and response bodies                                                                                                                                                 |
 | `card-request.ts`        | Suggested-card body, `normalizeCardText`, `countBlanks`                                                                                                                          |
+| `pack-file.ts`           | The pack file format (`packFileSchema`), its version upgrades, `parsePackFile` / `parsePackFileText` and the JSON Schema (`packFileJsonSchema`)                                  |
 | `errors.ts`              | Transport error codes and the combined `ErrorCode`                                                                                                                               |
 | `room.ts`, `nickname.ts` | Room code, player token and nickname rules                                                                                                                                       |
 
@@ -24,6 +25,7 @@ GET  /api/rooms/:code        → { exists: false } | { exists: true, phase, play
 GET  /api/packs?locale=bg    → { packs: [{ id, slug, name, description, nsfw, promptCount, responseCount }] }
 POST /api/card-requests      { type, text, nsfw?, authorName?, website? } → 201 { ok: true }   // errors: CARD_EXISTS
 POST /api/cards/reload       Authorization: Bearer <CARD_RELOAD_TOKEN> → { ok: true, rooms }   // errors: UNAUTHORIZED
+GET  /pack.schema.json       → the pack file's JSON Schema (application/schema+json)
 error body                   { code: ErrorCode, message? }
 ```
 
@@ -38,6 +40,7 @@ error body                   { code: ErrorCode, message? }
   `CARD_EXISTS` when an active card or an earlier suggestion has the same text, ignoring case, punctuation and spacing (`cardMatchKey`). `website` is a honeypot: when filled, the answer is the same 201 but nothing is saved. The body is capped at 4 KiB (413).
 - `POST /api/cards/reload`: for the operator, not the client. Reloads the card catalog from the database and sends `refreshCards` to every running game; `rooms` is how many got it. Use it after changing cards outside AdminJS (SQL, `db:seed`); AdminJS edits already do the same. Served only when `CARD_RELOAD_TOKEN` is set; a missing or wrong bearer token is a 401 `UNAUTHORIZED`.
   `curl -X POST -H "Authorization: Bearer $CARD_RELOAD_TOKEN" https://<host>/api/cards/reload`
+- `GET /pack.schema.json`: generated from `packFileSchema` with `z.toJSONSchema` (draft 2020-12, the input form: defaults may be left out, a card may be a plain string). Not under `/api`, because it belongs to the file format rather than the game; an editor checks and completes a file whose `$schema` points here. Cached for an hour. See [Pack files](#pack-files).
 - `@fastify/rate-limit` applies to `POST /rooms` (10 a minute per IP), `/join` (30 a minute per IP), `POST /cards/reload` (10 a minute per IP) and `POST /card-requests` (10 per 10 minutes per IP). Behind Traefik, `TRUST_PROXY=true` makes the limit see the client's IP instead of the proxy's.
 
 ## WebSocket: everything inside a room
@@ -105,3 +108,42 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
   - `awards`: at most four `{ kind, players: [{ id, nickname }], count }`, with `kind` one of `streak`, `laughs`, `fire`, `boos`, `swaps`, `strictJudge` (rules in [game-rules.md](game-rules.md#awards-and-the-card-of-the-game)). `players` has several entries on a tie, and carries nicknames because a player who left can still hold an award
   - `cardOfTheGame`: `{ roundNumber, prompt, cards, player: { id, nickname }, reactions }` or `null`
 - **Never:** other players' hands, the draw piles, the RNG state, the text of unrevealed submissions, who played a submission before the pick, who placed a reaction, who voted for what before the result
+
+## Pack files
+
+Packs travel as one versioned JSON format (`*.pack.json`), read by the seeder, the `cards:import` CLI and the admin's "Импорт на тесте" page, and written by the admin's "Експорт" action and `cards:export`. How an import changes the database is in [data-model.md](data-model.md#pack-files).
+
+```json
+{
+  "$schema": "https://<host>/pack.schema.json",
+  "format": "balgarshtina.pack",
+  "version": 1,
+  "pack": {
+    "slug": "office",
+    "name": { "bg": "Офисът", "en": "The Office" },
+    "description": { "bg": "Колеги, срещи и кафемашината." },
+    "nsfw": false,
+    "sortOrder": 10
+  },
+  "prompts": [
+    { "id": "p1", "text": { "bg": "Шефът ми каза, че повишението зависи от ___." } },
+    { "id": "p2", "text": { "bg": "___ + ___ = годишна оценка." }, "draw": 1, "nsfw": true }
+  ],
+  "responses": [
+    { "id": "r1", "text": { "bg": "Кафемашината на третия етаж" } },
+    "Колега, който отговаря на всички"
+  ]
+}
+```
+
+- **`format` and `version`** say what the file is and which version of the format it uses. `version` is a whole number that goes up only when the format changes in a way an old importer can't read. The format version is separate from the database schema.
+- **`pack`:** `slug` is lower-case Latin letters and digits, words joined by `-` (at most 64). `name` needs `bg`; `description` is optional, per locale. `nsfw` defaults to false, `sortOrder` to 0.
+- **Texts are per locale** (`{ "bg": "…", "en": "…" }`): `bg` goes into `cards.text`, the rest into `card_locales`. `bg` is required; a missing locale means the card isn't in that language (never a fallback). Unknown locales and unknown keys anywhere are errors, so a typo isn't silently dropped.
+- Card text is normalized like the admin's (`normalizeCardText`: NFC, whitespace collapsed, every blank written as `___`), 1–300 characters. Pack names and descriptions are trimmed and collapsed, at most 500.
+- **No `pick`:** it comes from the blanks (`countBlanks`). Every locale of a prompt must have the same number of blanks, 1–3; a response has none.
+- **`draw`** (prompts only, 0–3, default 0) and **`nsfw`** (default: the pack's `nsfw`) are optional.
+- **`id`** is the card's stable id inside this pack: any string of 1–64 characters, unique across the pack's prompts and responses together. A card can also be a plain string (Bulgarian text only), or an object without `id`; the importer assigns such a card the next free `p<n>` / `r<n>`.
+- **`prompts` and `responses`** default to empty. At most 5000 cards and 2 MB (UTF-8 bytes, checked before parsing) per file.
+
+**Reading a file** (`parsePackFileText`, then `parsePackFile`): size, JSON, `format`, then `version`. A version newer than `PACK_FORMAT_VERSION` is refused with "this file needs a newer server" before anything else is checked. An older one is upgraded one step at a time through `PACK_FILE_UPGRADES[n]` (a pure function from version n to n + 1, each tested) and then checked against `packFileSchema`, which only describes the latest version. Writers always write the latest version.
+The result is `{ ok: true, file }` or `{ ok: false, failure, errors }`, where each error is one line naming the card and the problem: `prompts[4] (p5): 2 blanks in bg, 1 in en`, `responses[0] (p1): id "p1" is already used by prompts[0]`, `pack.slug: …`. Problem messages are English, the same in the CLI and the admin.
