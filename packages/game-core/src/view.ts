@@ -9,6 +9,7 @@ import type {
 } from '@balgarshtina/protocol';
 import { copySettings } from './game';
 import { findPlayer } from './players';
+import { reactionsView } from './reactions';
 import { currentPrompt } from './round';
 import type { GameState, PlayerState, RoundState, Submission } from './types';
 
@@ -30,6 +31,7 @@ function summarize(game: GameState, player: PlayerState): PlayerSummary {
     isJudge: round?.judgeId === player.id,
     inRound: round?.expectedPlayerIds.includes(player.id) ?? false,
     hasSubmitted: round?.submissions.some((s) => s.playerId === player.id) ?? false,
+    swappedThisRound: round?.swappedPlayerIds.includes(player.id) ?? false,
     handCount: player.hand.length,
   };
 }
@@ -38,18 +40,21 @@ function submissionView(
   game: GameState,
   round: RoundState,
   submission: Submission,
+  viewerId: PlayerId,
 ): SubmissionView {
   const id = submission.id ?? '';
+  const reactions = reactionsView(round, submission.id, viewerId);
   if (round.winner) {
     return {
       id,
       revealed: true,
       cards: responseCards(game, submission.cardIds),
       playerId: submission.playerId,
+      reactions,
     };
   }
-  if (!submission.revealed) return { id, revealed: false };
-  return { id, revealed: true, cards: responseCards(game, submission.cardIds) };
+  if (!submission.revealed) return { id, revealed: false, reactions };
+  return { id, revealed: true, cards: responseCards(game, submission.cardIds), reactions };
 }
 
 function roundView(game: GameState, round: RoundState, playerId: PlayerId): RoundView {
@@ -61,7 +66,7 @@ function roundView(game: GameState, round: RoundState, playerId: PlayerId): Roun
     prompt: { ...currentPrompt(game, round) },
     submittedCount: round.submissions.length,
     submissions: judgingStarted
-      ? round.submissions.map((submission) => submissionView(game, round, submission))
+      ? round.submissions.map((submission) => submissionView(game, round, submission, playerId))
       : [],
     mySubmission: mine ? responseCards(game, mine.cardIds) : null,
     winner: round.winner ? { ...round.winner } : null,

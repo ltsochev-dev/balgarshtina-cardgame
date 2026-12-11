@@ -10,6 +10,8 @@ import {
   winRound,
 } from './test-support';
 
+const noReactions = { laugh: 0, fire: 0, skull: 0, down: 0 };
+
 const pool = makePool({ pickOf: (n) => (n % 2 === 0 ? 2 : 1) });
 
 describe('game log', () => {
@@ -28,8 +30,13 @@ describe('game log', () => {
         number: 1,
         judgeId: 'p0',
         promptId: round.promptId,
-        plays: round.submissions.map((s) => ({ playerId: s.playerId, cardIds: s.cardIds })),
+        plays: round.submissions.map((s) => ({
+          playerId: s.playerId,
+          cardIds: s.cardIds,
+          reactions: noReactions,
+        })),
         winnerId: 'p2',
+        swaps: [],
       },
     ]);
     const next = ok(state, { type: 'nextRound' }, 'p0').state;
@@ -45,8 +52,9 @@ describe('game log', () => {
         number: 1,
         judgeId: 'p0',
         promptId: round.promptId,
-        plays: [{ playerId: 'p1', cardIds: round.submissions[0]?.cardIds }],
+        plays: [{ playerId: 'p1', cardIds: round.submissions[0]?.cardIds, reactions: noReactions }],
         winnerId: null,
+        swaps: [],
       },
     ]);
     expect(currentRound(state).number).toBe(2);

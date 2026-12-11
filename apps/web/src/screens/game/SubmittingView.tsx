@@ -1,5 +1,5 @@
 import type { CardId, PlayerView, RoundView } from '@balgarshtina/protocol';
-import { Check } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
 import { LayoutGroup } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { CardPile } from '@/components/CardPile';
@@ -7,6 +7,7 @@ import { PromptCard } from '@/components/Cards';
 import { Hand } from '@/components/Hand';
 import { Button } from '@/components/ui/button';
 import { sendAction } from '@/game/store';
+import { handSwapState } from '@/lib/hand-swap';
 import { me, waitingLabel } from '@/lib/players';
 import { toggleCard } from '@/lib/selection';
 import { ActionBar, PhaseBody, RoundHeading } from './RoundHeading';
@@ -62,6 +63,13 @@ export function SubmittingView({ view, round }: { view: PlayerView; round: Round
         ? 'Избери карта, която да изиграеш'
         : `Избери ${pick} карти по реда на празните места`;
 
+  const swap = handSwapState(view);
+  const swapHand = () => {
+    if (window.confirm('Да сменим ли всичките ти карти с нови срещу 1 точка?')) {
+      sendAction({ type: 'swapHand' });
+    }
+  };
+
   const play = () => {
     if (selected.length !== pick) return;
     if (sendAction({ type: 'submit', cardIds: selected })) setSending(true);
@@ -82,6 +90,21 @@ export function SubmittingView({ view, round }: { view: PlayerView; round: Round
               total={answering}
             />
           </div>
+
+          {swap.visible && (
+            <div className="flex shrink-0 justify-end px-4 pt-2 md:justify-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted"
+                disabled={swap.blockedBy !== null || sending}
+                onClick={swapHand}
+              >
+                <RefreshCw className="size-3.5" />
+                {swap.blockedBy ? `Смени картите (${swap.blockedBy})` : 'Смени картите (−1 т.)'}
+              </Button>
+            </div>
+          )}
 
           <Hand
             cards={view.hand}

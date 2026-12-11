@@ -1,5 +1,6 @@
 import { emptyGameLog, type GameState } from '@balgarshtina/game-core';
 import type { RoomCode } from '@balgarshtina/protocol';
+import { REACTION_KINDS, type ReactionCounts } from '@balgarshtina/protocol';
 import { eq, sql } from 'drizzle-orm';
 import type { RoomSnapshot, SnapshotStore } from '../rooms';
 import type { Database } from './client';
@@ -28,7 +29,7 @@ export class PostgresSnapshotStore implements SnapshotStore {
     return rows.map((row) => ({
       code: row.code,
       version: row.version,
-      game: withRetiredResponses(withGameLog(row.state.game)),
+      game: withSwapsAndReactions(withRetiredResponses(withGameLog(row.state.game))),
       tokenHashes: row.state.tokenHashes,
     }));
   }
@@ -44,4 +45,21 @@ function withGameLog(game: GameState): GameState {
 function withRetiredResponses(game: GameState): GameState {
   const stored: Partial<GameState> = game;
   return stored.retiredResponseIds ? game : { ...game, retiredResponseIds: [] };
+}
+
+const NO_REACTIONS = Object.fromEntries(REACTION_KINDS.map((kind) => [kind, 0])) as ReactionCounts;
+
+/** Snapshots written before hand swaps and reactions have neither in the round or the log. */
+function withSwapsAndReactions(game: GameState): GameState {
+  const round = game.round && {
+    ...game.round,
+    swappedPlayerIds: game.round.swappedPlayerIds ?? [],
+    reactions: game.round.reactions ?? {},
+  };
+  const rounds = game.log.rounds.map((record) => ({
+    ...record,
+    swaps: record.swaps ?? [],
+    plays: record.plays.map((play) => ({ ...play, reactions: play.reactions ?? NO_REACTIONS })),
+  }));
+  return { ...game, round, log: { ...game.log, rounds } };
 }

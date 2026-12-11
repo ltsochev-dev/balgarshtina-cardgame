@@ -68,6 +68,8 @@ describe('clientActionSchema', () => {
     { type: 'submit', cardIds: ['c1', 'c2'] },
     { type: 'reveal', submissionId: 's1' },
     { type: 'pick', submissionId: 's1' },
+    { type: 'swapHand' },
+    { type: 'react', submissionId: 's1', reaction: 'fire' },
     { type: 'nextRound' },
     { type: 'skipPlayer', playerId: 'p3' },
     { type: 'skipRound' },
@@ -83,6 +85,8 @@ describe('clientActionSchema', () => {
     { type: 'submit', cardIds: ['a', 'b', 'c', 'd'] },
     { type: 'kick' },
     { type: 'kick', playerId: '' },
+    { type: 'react', submissionId: 's1', reaction: 'heart' },
+    { type: 'react', submissionId: 's1' },
     { type: 'updateSettings', settings: { handSize: 100 } },
     {},
   ])('rejects %j', (action) => {

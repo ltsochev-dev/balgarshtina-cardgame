@@ -32,6 +32,10 @@ function dispatch(turn: Turn, action: AppliedAction): Outcome {
       return actions.reveal(turn, action.submissionId);
     case 'pick':
       return actions.pick(turn, action.submissionId);
+    case 'swapHand':
+      return actions.swapHand(turn);
+    case 'react':
+      return actions.react(turn, action.submissionId, action.reaction);
     case 'nextRound':
       return actions.nextRound(turn);
     case 'skipPlayer':

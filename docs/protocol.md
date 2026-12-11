@@ -79,8 +79,8 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 
 ## Error codes
 
-- **Game codes** (from `game-core`): `WRONG_PHASE`, `NOT_HOST`, `NOT_JUDGE`, `IS_JUDGE`, `PLAYER_NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_JOINED`, `NOT_IN_ROUND`, `NOT_ENOUGH_PLAYERS`, `ROOM_FULL`, `NICKNAME_TAKEN`, `INVALID_SETTINGS`, `NOT_ENOUGH_CARDS`, `CARD_NOT_IN_HAND`, `WRONG_CARD_COUNT`, `ALREADY_SUBMITTED`, `SUBMISSION_NOT_FOUND`, `ALREADY_REVEALED`, `NOT_ALL_REVEALED`, `CANNOT_TARGET_SELF`.
-- **Transport codes**: `BAD_REQUEST` (malformed WebSocket message or invalid HTTP body), `UNAUTHORIZED`, `ROOM_NOT_FOUND`, `RATE_LIMITED`, `CARD_EXISTS`, `INTERNAL`.
+- **Game codes** (from `game-core`): `WRONG_PHASE`, `NOT_HOST`, `NOT_JUDGE`, `IS_JUDGE`, `PLAYER_NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_JOINED`, `NOT_IN_ROUND`, `NOT_ENOUGH_PLAYERS`, `ROOM_FULL`, `NICKNAME_TAKEN`, `INVALID_SETTINGS`, `NOT_ENOUGH_CARDS`, `CARD_NOT_IN_HAND`, `WRONG_CARD_COUNT`, `ALREADY_SUBMITTED`, `SUBMISSION_NOT_FOUND`, `ALREADY_REVEALED`, `NOT_ALL_REVEALED`, `CANNOT_TARGET_SELF`, `NOT_ENOUGH_POINTS`, `ALREADY_SWAPPED`.
+- **Transport codes**: `BAD_REQUEST` (malformed WebSocket message or invalid HTTP body), `UNAUTHORIZED`, `ROOM_NOT_FOUND`, `RATE_LIMITED` (HTTP rate limits, and more than 10 `react` actions a second from one player), `CARD_EXISTS`, `INTERNAL`.
 - `ErrorCode` is both sets together; they don't overlap.
 
 ## Input rules
@@ -93,10 +93,11 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 ## What `PlayerView` contains
 
 - Your own hand (card IDs and text); for everyone else, only `handCount`
-- Players: id, nickname, score, online, isHost, isJudge, inRound (answering this round: not the judge, not skipped, not joined mid-round), hasSubmitted, handCount
+- Players: id, nickname, score, online, isHost, isJudge, inRound (answering this round: not the judge, not skipped, not joined mid-round), hasSubmitted, swappedThisRound, handCount
 - Phase and settings
 - `round`: number, judge, prompt (text, pick, draw), `submittedCount`, `submissions`, `mySubmission`, `winner`
-  - `submissions` is empty during `submitting`. From `judging` on, each is `{ id, revealed, cards? }`, with `cards` only once revealed. After the pick every submission has `cards` and its owner's `playerId`
+  - `submissions` is empty during `submitting`. From `judging` on, each is `{ id, revealed, cards?, reactions }`, with `cards` only once revealed. After the pick every submission has `cards` and its owner's `playerId`
+  - `reactions`: `{ counts: { laugh, fire, skull, down }, mine: ReactionKind[] }`: anonymous counts, and which reactions you placed
   - `mySubmission`: the cards you played this round, or `null`, so you can still see them after they leave your hand
 - `gameOver`: `{ reason: 'scoreLimit' | 'promptsExhausted' | 'notEnoughPlayers', winnerIds }` or `null`
-- **Never:** other players' hands, the draw piles, the RNG state, the text of unrevealed submissions, who played a submission before the pick
+- **Never:** other players' hands, the draw piles, the RNG state, the text of unrevealed submissions, who played a submission before the pick, who placed a reaction

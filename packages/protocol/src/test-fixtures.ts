@@ -1,5 +1,10 @@
 import { DEFAULT_SETTINGS } from './constants';
-import type { PlayerView } from './game';
+import type { PlayerView, SubmissionReactions } from './game';
+
+const noReactions: SubmissionReactions = {
+  counts: { laugh: 0, fire: 0, skull: 0, down: 0 },
+  mine: [],
+};
 
 export const samplePlayerView: PlayerView = {
   playerId: 'p1',
@@ -15,6 +20,7 @@ export const samplePlayerView: PlayerView = {
       isJudge: false,
       inRound: true,
       hasSubmitted: true,
+      swappedThisRound: false,
       handCount: 6,
     },
   ],
@@ -25,8 +31,13 @@ export const samplePlayerView: PlayerView = {
     prompt: { id: 'q1', text: 'Най-хубавото на лятото: ___.', pick: 1, draw: 0 },
     submittedCount: 2,
     submissions: [
-      { id: 's1', revealed: false },
-      { id: 's2', revealed: true, cards: [{ id: 'r9', text: 'Ракия' }] },
+      { id: 's1', revealed: false, reactions: noReactions },
+      {
+        id: 's2',
+        revealed: true,
+        cards: [{ id: 'r9', text: 'Ракия' }],
+        reactions: { counts: { laugh: 2, fire: 0, skull: 1, down: 0 }, mine: ['laugh'] },
+      },
     ],
     mySubmission: null,
     winner: null,

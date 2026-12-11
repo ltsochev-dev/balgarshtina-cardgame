@@ -67,6 +67,10 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
+export const reactionKindSchema = z.enum(['laugh', 'fire', 'skull', 'down']);
+export type ReactionKind = z.infer<typeof reactionKindSchema>;
+export const REACTION_KINDS = reactionKindSchema.options;
+
 export const phaseSchema = z.enum(['lobby', 'submitting', 'judging', 'roundResult', 'gameOver']);
 export type Phase = z.infer<typeof phaseSchema>;
 
@@ -92,6 +96,12 @@ export const clientActionSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('reveal'), submissionId: submissionIdSchema }),
   z.strictObject({ type: z.literal('pick'), submissionId: submissionIdSchema }),
+  z.strictObject({ type: z.literal('swapHand') }),
+  z.strictObject({
+    type: z.literal('react'),
+    submissionId: submissionIdSchema,
+    reaction: reactionKindSchema,
+  }),
   z.strictObject({ type: z.literal('nextRound') }),
   z.strictObject({ type: z.literal('skipPlayer'), playerId: playerIdSchema }),
   z.strictObject({ type: z.literal('skipRound') }),
@@ -109,15 +119,26 @@ export const playerSummarySchema = z.object({
   isJudge: z.boolean(),
   inRound: z.boolean(),
   hasSubmitted: z.boolean(),
+  swappedThisRound: z.boolean(),
   handCount: z.number().int().min(0),
 });
 export type PlayerSummary = z.infer<typeof playerSummarySchema>;
+
+export const reactionCountsSchema = z.record(reactionKindSchema, z.number().int().min(0));
+export type ReactionCounts = z.infer<typeof reactionCountsSchema>;
+
+export const submissionReactionsSchema = z.object({
+  counts: reactionCountsSchema,
+  mine: z.array(reactionKindSchema),
+});
+export type SubmissionReactions = z.infer<typeof submissionReactionsSchema>;
 
 export const submissionViewSchema = z.object({
   id: submissionIdSchema,
   revealed: z.boolean(),
   cards: z.array(responseCardSchema).optional(),
   playerId: playerIdSchema.optional(),
+  reactions: submissionReactionsSchema,
 });
 export type SubmissionView = z.infer<typeof submissionViewSchema>;
 
@@ -161,6 +182,7 @@ export const gameEventSchema = z.discriminatedUnion('type', [
     cards: z.array(responseCardSchema),
   }),
   z.object({ type: z.literal('roundSkipped') }),
+  z.object({ type: z.literal('handSwapped'), playerId: playerIdSchema }),
   z.object({
     type: z.literal('gameOver'),
     reason: gameOverReasonSchema,
@@ -190,5 +212,7 @@ export const gameErrorCodeSchema = z.enum([
   'ALREADY_REVEALED',
   'NOT_ALL_REVEALED',
   'CANNOT_TARGET_SELF',
+  'NOT_ENOUGH_POINTS',
+  'ALREADY_SWAPPED',
 ]);
 export type GameErrorCode = z.infer<typeof gameErrorCodeSchema>;

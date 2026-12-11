@@ -63,6 +63,46 @@ describe('PostgresSnapshotStore', () => {
     }
   });
 
+  it('loads a snapshot from before hand swaps and reactions with none of either', async () => {
+    const snapshot = await newSnapshot();
+    try {
+      const round = {
+        number: 1,
+        judgeId: 'p0',
+        promptId: 'q1',
+        expectedPlayerIds: [],
+        submissions: [],
+        winner: null,
+      };
+      const record = {
+        number: 1,
+        judgeId: 'p0',
+        promptId: 'q1',
+        plays: [{ playerId: 'p1', cardIds: ['r1'] }],
+        winnerId: null,
+      };
+      const oldGame = {
+        ...snapshot.game,
+        round,
+        log: { ...snapshot.game.log, rounds: [record] },
+      } as unknown as RoomSnapshot['game'];
+      await database.db.insert(roomSnapshots).values({
+        code: snapshot.code,
+        version: snapshot.version,
+        state: { game: oldGame, tokenHashes: snapshot.tokenHashes },
+      });
+
+      const game = (await store.loadAll()).find((s) => s.code === snapshot.code)?.game;
+      expect(game?.round).toMatchObject({ swappedPlayerIds: [], reactions: {} });
+      expect(game?.log.rounds[0]).toMatchObject({
+        swaps: [],
+        plays: [{ playerId: 'p1', reactions: { laugh: 0, fire: 0, skull: 0, down: 0 } }],
+      });
+    } finally {
+      await store.remove(snapshot.code);
+    }
+  });
+
   it('overwrites the row on the next save', async () => {
     const snapshot = await newSnapshot();
     try {

@@ -15,6 +15,7 @@ export type {
   GameState,
   PlayerState,
   PlayRecord,
+  RoundReactions,
   RoundRecord,
   RoundState,
   ServerAction,

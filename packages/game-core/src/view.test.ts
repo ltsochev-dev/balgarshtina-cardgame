@@ -15,6 +15,8 @@ import {
 import type { GameState } from './types';
 import { viewFor } from './view';
 
+const noReactions = { counts: { laugh: 0, fire: 0, skull: 0, down: 0 }, mine: [] };
+
 const pool = makePool({ pickOf: (n) => (n % 3 === 0 ? 2 : 1) });
 
 function everyPhase(): Record<string, GameState> {
@@ -77,8 +79,8 @@ describe('viewFor', () => {
     const judging = submitAll(started(3, { pool }));
     const [first, second] = currentRound(judging).submissions;
     expect(viewFor(judging, 'p1').round?.submissions).toEqual([
-      { id: first?.id, revealed: false },
-      { id: second?.id, revealed: false },
+      { id: first?.id, revealed: false, reactions: noReactions },
+      { id: second?.id, revealed: false, reactions: noReactions },
     ]);
     const revealed = ok(judging, { type: 'reveal', submissionId: first?.id ?? '' }, 'p0').state;
     const shown = viewFor(revealed, 'p2').round?.submissions[0];

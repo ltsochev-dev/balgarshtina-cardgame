@@ -166,6 +166,25 @@ describe('Room: messages', () => {
   });
 });
 
+describe('Room: reaction flood guard', () => {
+  it('drops more than 10 reactions a second from one player with RATE_LIMITED', async () => {
+    const { seats, clock } = await roomWith(3);
+    const [host, guest] = seats as [Seat, Seat];
+    const react: ClientAction = { type: 'react', submissionId: 's0', reaction: 'laugh' };
+    for (let i = 0; i < 10; i++) {
+      await send(host, react);
+      expect(host.socket.last('error').code).toBe('WRONG_PHASE');
+    }
+    await send(host, react);
+    expect(host.socket.last('error').code).toBe('RATE_LIMITED');
+    await send(guest, react);
+    expect(guest.socket.last('error').code).toBe('WRONG_PHASE');
+    clock.now += 1_000;
+    await send(host, react);
+    expect(host.socket.last('error').code).toBe('WRONG_PHASE');
+  });
+});
+
 describe('Room: leaving and kicking', () => {
   it('closes a kicked player with 4003 and forgets their token', async () => {
     const { room, seats } = await roomWith(3);

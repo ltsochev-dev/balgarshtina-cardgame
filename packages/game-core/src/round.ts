@@ -1,7 +1,8 @@
 import type { GameEvent, GameOverReason, PlayerId, PromptCard } from '@balgarshtina/protocol';
 import { dealHands, discardResponses, drawCards, extraDraw, shuffleSeeded } from './decks';
 import { leaderIds, nextJudge } from './players';
-import type { GameState, PlayerState, RoundState } from './types';
+import { reactionCounts } from './reactions';
+import type { GameState, PlayerState, RoundRecord, RoundState } from './types';
 
 export function currentPrompt(game: GameState, round: RoundState): PromptCard {
   const prompt = game.cards.prompts[round.promptId];
@@ -40,6 +41,8 @@ export function startRound(
     expectedPlayerIds: [],
     submissions: [],
     winner: null,
+    swappedPlayerIds: [],
+    reactions: {},
   };
   const prompt = currentPrompt(game, game.round);
   dealHands(game);
@@ -54,14 +57,29 @@ export function startRound(
   advanceIfAllSubmitted(game, events);
 }
 
-export function recordRound(game: GameState, round: RoundState): void {
-  game.log.rounds.push({
+function roundRecord(round: RoundState): RoundRecord {
+  return {
     number: round.number,
     judgeId: round.judgeId,
     promptId: round.promptId,
-    plays: round.submissions.map(({ playerId, cardIds }) => ({ playerId, cardIds: [...cardIds] })),
+    plays: round.submissions.map(({ id, playerId, cardIds }) => ({
+      playerId,
+      cardIds: [...cardIds],
+      reactions: reactionCounts(round, id),
+    })),
     winnerId: round.winner?.playerId ?? null,
-  });
+    swaps: [...round.swappedPlayerIds],
+  };
+}
+
+export function recordRound(game: GameState, round: RoundState): void {
+  game.log.rounds.push(roundRecord(round));
+}
+
+/** A won round is recorded at the pick, but players may still react to it in roundResult. */
+export function rerecordRound(game: GameState, round: RoundState): void {
+  const index = game.log.rounds.findLastIndex((record) => record.number === round.number);
+  if (index >= 0) game.log.rounds[index] = roundRecord(round);
 }
 
 /** A won round was recorded at the pick; any other round is recorded here, as it is thrown away. */

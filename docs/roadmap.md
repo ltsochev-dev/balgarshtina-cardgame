@@ -1,47 +1,27 @@
 # Roadmap
 
-Features agreed on but not built yet, in build order. Each section is the spec to build from.
-The other docs describe only what exists: when a feature ships, move its rules into [game-rules.md](game-rules.md), [protocol.md](protocol.md), [data-model.md](data-model.md) and [ui.md](ui.md), record its decisions in [decisions.md](decisions.md), and delete its section here.
+Features agreed on, in build order; shipped ones are marked ✅. Each section is the spec to build from.
+The other docs describe only what exists: when a feature ships, move its rules into [game-rules.md](game-rules.md), [protocol.md](protocol.md), [data-model.md](data-model.md) and [ui.md](ui.md), record its decisions in [decisions.md](decisions.md), and shrink its section here to a ✅ pointer.
 
-| #   | Feature                        | Touches                                                                                 | Depends on            |
-| --- | ------------------------------ | --------------------------------------------------------------------------------------- | --------------------- |
-| 1   | Swap your hand for a point     | game-core, protocol, web                                                                |                       |
-| 2   | Reactions (😂 🔥 💀 👎)        | game-core, protocol, web                                                                |                       |
-| 3   | Game over screen with confetti | game-core (awards), protocol, web                                                       | 1, 2                  |
-| 4   | "Everyone votes" mode          | game-core, protocol, web, history schema, admin card stats                              | 2                     |
-| 5   | Spectator and TV view          | game-core (public view), server (Room, gateway), web                                    | 4                     |
-| 6   | Pack file format and importer  | protocol (schema), server (importer, CLI, seeder), admin (import, export), cards schema | can be built any time |
-| —   | More packs                     | content: themes and drafts, see [More packs](#more-packs)                               | 6                     |
+| #   | Feature                        | Touches                                                                                 | Depends on            | Status  |
+| --- | ------------------------------ | --------------------------------------------------------------------------------------- | --------------------- | ------- |
+| 1   | Swap your hand for a point     | game-core, protocol, web                                                                |                       | ✅ Done |
+| 2   | Reactions (😂 🔥 💀 👎)        | game-core, protocol, web                                                                |                       | ✅ Done |
+| 3   | Game over screen with confetti | game-core (awards), protocol, web                                                       | 1, 2                  |         |
+| 4   | "Everyone votes" mode          | game-core, protocol, web, history schema, admin card stats                              | 2                     |         |
+| 5   | Spectator and TV view          | game-core (public view), server (Room, gateway), web                                    | 4                     |         |
+| 6   | Pack file format and importer  | protocol (schema), server (importer, CLI, seeder), admin (import, export), cards schema | can be built any time |         |
+| —   | More packs                     | content: themes and drafts, see [More packs](#more-packs)                               | 6                     |         |
 
 Each feature is one branch, with tests in `game-core` first (feature 6: in `protocol` and the importer).
 
-## 1. Swap your hand for a point
+## 1. Swap your hand for a point ✅
 
-A player who doesn't like their hand throws it all away and draws a new one, at the cost of one point.
+Done. The rules are in [game-rules.md](game-rules.md#swapping-your-hand), the view and errors in [protocol.md](protocol.md), the UI in [ui.md](ui.md#animations), the reasons in [decisions.md](decisions.md) (#91, #92, #96).
 
-- **Action:** `{ type: 'swapHand' }`, from a player.
-- **When:** `submitting` phase, before the player has submitted. The judge may swap too (their hand matters next round). At most once per player per round (`ALREADY_SWAPPED`), so one player can't drain the deck.
-- **Cost:** `HAND_SWAP_COST = 1` (in `protocol/constants`). Needs `score >= HAND_SWAP_COST` (`NOT_ENOUGH_POINTS`). A score never goes below 0.
-- **Cards:** the whole hand goes to the response discard, then the player draws as many cards as they held (so `extraDraw` is kept). If the deck and discard run short, the hand comes back short; the round's rule that players holding fewer than `pick` cards sit out still applies at the next round. Swapping when the deck can't give back a single card is refused (`NOT_ENOUGH_CARDS`), so nobody pays for nothing.
-- **Event:** `handSwapped { playerId }`, so everyone gets a toast: "Иван смени картите си (−1 точка)".
-- **View:** `PlayerSummary.swappedThisRound: boolean` (disables the button, and shows a small mark in the player list).
-- **Log:** `RoundRecord.swaps: PlayerId[]`, for the game-over awards (feature 3). Not saved to history tables (the final score already includes the cost).
-- **UI:** a "Смени картите (−1 т.)" button by the hand, with a confirmation, disabled with a reason ("нямаш точки", "вече смени") when it can't be used. The old hand flies off to the side and a new one is dealt in (the existing deal-in animation).
-- **Errors added:** `NOT_ENOUGH_POINTS`, `ALREADY_SWAPPED`.
+## 2. Reactions (😂 🔥 💀 👎) ✅
 
-## 2. Reactions (😂 🔥 💀 👎)
-
-Players react to revealed cards, for fun: the counts pop up during judging, and the game-over awards count them. Reactions are not saved to history and do not feed the admin's card stats; 👎 is a reaction like the others ("booo"), not card-quality feedback.
-
-- **Kinds:** `laugh` 😂, `fire` 🔥, `skull` 💀, `down` 👎 (`reactionKindSchema` in protocol).
-- **Action:** `{ type: 'react'; submissionId; reaction }`. It is a **toggle**: sending the same reaction again removes it. A player may hold several different reactions on the same submission.
-- **When:** once a submission is revealed, in `judging` (or `voting`) and `roundResult`. Reactions close at `nextRound`. Only submissions get reactions, not the prompt.
-- **Who:** every player, including the judge and players sitting out the round. **Not on your own submission** (`CANNOT_TARGET_SELF`): cheering for yourself would inflate the awards, and the error tells you nothing you don't already know.
-- **Anonymous:** the view has counts per submission and `mine` (which reactions you placed), never who reacted. Showing who reacted before the pick could reveal who played what.
-- **State:** `round.reactions` in `GameState`, keyed by submission, then reaction, holding player ids (so toggling and "mine" work). Being part of the state keeps the one-writer rule: every reaction goes through the reducer and every client gets a new snapshot.
-- **Log:** `RoundRecord` gets reaction counts per play, for the awards (feature 3). Like the rest of the log, it is never sent to clients.
-- **Flooding:** the Room drops more than 10 `react` actions a second from one player with `RATE_LIMITED`. Snapshots are small and rooms are small, so this is only a guard against a stuck button.
-- **UI:** a small reaction bar under every revealed card; counts animate when they change (a short pop, and the emoji floats up from the card on other players' screens). On phones the bar opens with a long press or a small "+" to keep the grid tidy.
+Done. The rules are in [game-rules.md](game-rules.md#reactions), the view in [protocol.md](protocol.md#what-playerview-contains), the UI in [ui.md](ui.md#animations), the reasons in [decisions.md](decisions.md) (#93–#95). Feature 3's awards read `RoundRecord.swaps` and `PlayRecord.reactions` from the log.
 
 ## 3. Game over screen with confetti
 

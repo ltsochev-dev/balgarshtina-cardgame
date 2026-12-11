@@ -48,6 +48,8 @@ lobby → submitting → judging → roundResult → submitting → … → game
 | { type: 'submit'; cardIds }                               // non-judges in this round, submitting phase
 | { type: 'reveal'; submissionId }                          // judge only, judging phase, any order
 | { type: 'pick'; submissionId }                            // judge only, once all are revealed
+| { type: 'swapHand' }                                      // any player, submitting phase, before submitting; costs a point
+| { type: 'react'; submissionId; reaction }                 // any player, revealed submissions in judging and roundResult
 | { type: 'nextRound' }                                     // host or this round's judge, roundResult phase
 | { type: 'skipPlayer'; playerId }                          // host, submitting phase
 | { type: 'skipRound' }                                     // host, submitting or judging phase
@@ -101,6 +103,22 @@ Validation is always: right phase, right role, the player is in this round, the 
 - Submission ids (`s1`, `s2`, …) come from a counter and are assigned only **after** the shuffle when judging starts. Ids handed out at submit time would reveal the order, and with it the owners.
 - When the winner is picked, every submission's owner is revealed, not only the winner's. The finished round's cards are discarded only at `nextRound`, so the result screen can still show them.
 
+### Swapping your hand
+
+- `swapHand` throws the whole hand away and draws as many cards as it held (so a pick-2 round's extra cards are kept), for `HAND_SWAP_COST` (1) point. Event `handSwapped { playerId }`.
+- Only in `submitting`, before the player has submitted (`ALREADY_SUBMITTED`). The judge may swap too, since their hand matters next round. At most once per player per round (`ALREADY_SWAPPED`), so one player can't drain the deck.
+- Needs `score >= HAND_SWAP_COST` (`NOT_ENOUGH_POINTS`); a score never goes below 0.
+- The new hand is drawn **before** the old one goes to the response discard, so a reshuffle of the discard can't hand back the same cards. If the piles run short the hand comes back short, and the usual rule (fewer than `pick` cards sits out) applies next round. With an empty hand or nothing left to draw it is refused (`NOT_ENOUGH_CARDS`), so nobody pays for nothing.
+- `round.swappedPlayerIds` holds who swapped; the view has `PlayerSummary.swappedThisRound`, and the log has `RoundRecord.swaps` for the game-over awards. History tables don't store swaps: the final score already includes the cost.
+
+### Reactions
+
+- Kinds: `laugh` 😂, `fire` 🔥, `skull` 💀, `down` 👎 (`reactionKindSchema`). `react` is a **toggle**: the same reaction again removes it. A player may hold several different reactions on one submission.
+- Only on revealed submissions (`NOT_ALLOWED` on a face-down one), in `judging` and `roundResult`; they close at `nextRound`. Every player may react, the judge and players sitting out included, but **not to their own submission** (`CANNOT_TARGET_SELF`).
+- `round.reactions` is keyed by submission, then reaction, holding player ids, so toggling and "mine" work and every reaction goes through the reducer. The view has only counts and `mine` per submission, never who reacted: that could reveal who played what before the pick.
+- The log's plays carry reaction counts (`PlayRecord.reactions`) for the game-over awards. A won round is recorded at the pick and re-recorded when someone reacts during `roundResult`. Reactions are not saved to history and don't feed the card stats; 👎 is a "booo", not card-quality feedback.
+- The Room drops more than 10 `react` actions a second from one player with `RATE_LIMITED`, as a guard against a stuck button.
+
 ### Skips
 
 - `skipPlayer`: the target is dropped from this round and keeps their hand. Not the judge (`IS_JUDGE`), not someone who already submitted (`ALREADY_SUBMITTED`), not someone outside the round (`NOT_IN_ROUND`). The host may skip themselves.
@@ -121,7 +139,7 @@ Validation is always: right phase, right role, the player is in this round, the 
 
 ### Game log
 
-`GameState.log` records what game history needs: `startedAt` (from `startGame`, since game-core has no clock), every finished round (`number`, `judgeId`, `promptId`, each play's `playerId` and `cardIds`, `winnerId` or null) and every player who left or was kicked mid-game with their score.
+`GameState.log` records what game history needs: `startedAt` (from `startGame`, since game-core has no clock), every finished round (`number`, `judgeId`, `promptId`, each play's `playerId`, `cardIds` and reaction counts, `winnerId` or null, and `swaps`: who swapped their hand) and every player who left or was kicked mid-game with their score.
 A won round is recorded at the pick; any other round when it is thrown away (skip, judge left, game ended), so several rounds skipped in one action are all recorded. `viewFor` never includes the log. The Room saves it when the game reaches `gameOver` (see [data-model.md](data-model.md#game-history)).
 
 ## Timeouts (MVP: none)

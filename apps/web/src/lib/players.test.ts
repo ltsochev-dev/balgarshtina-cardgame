@@ -15,6 +15,7 @@ const player = (
   isJudge: false,
   inRound: true,
   hasSubmitted: false,
+  swappedThisRound: false,
   handCount: 6,
   ...extra,
 });

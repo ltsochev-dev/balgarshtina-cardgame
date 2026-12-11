@@ -23,6 +23,8 @@ const ERROR_MESSAGES: Record<ClientErrorCode, string> = {
   ALREADY_REVEALED: 'Картата вече е обърната.',
   NOT_ALL_REVEALED: 'Първо обърни всички карти.',
   CANNOT_TARGET_SELF: 'Не можеш да направиш това на себе си.',
+  NOT_ENOUGH_POINTS: 'Нямаш точки, с които да смениш картите.',
+  ALREADY_SWAPPED: 'Вече смени картите си този рунд.',
   BAD_REQUEST: 'Нещо не е наред със заявката.',
   UNAUTHORIZED: 'Сесията ти е изтекла.',
   ROOM_NOT_FOUND: 'Няма стая с този код.',

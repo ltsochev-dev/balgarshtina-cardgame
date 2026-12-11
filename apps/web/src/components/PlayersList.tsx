@@ -1,5 +1,5 @@
 import type { PlayerSummary, PlayerView } from '@balgarshtina/protocol';
-import { Crown, MoreVertical } from 'lucide-react';
+import { Crown, MoreVertical, RefreshCw } from 'lucide-react';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -106,6 +106,13 @@ export function PlayersList({
                       role="img"
                       aria-label="Домакин"
                       className="size-4 shrink-0 text-accent"
+                    />
+                  )}
+                  {player.swappedThisRound && view.phase === 'submitting' && (
+                    <RefreshCw
+                      role="img"
+                      aria-label="Смени картите си този рунд"
+                      className="size-3.5 shrink-0 text-muted"
                     />
                   )}
                   {player.isJudge && view.phase !== 'gameOver' && (

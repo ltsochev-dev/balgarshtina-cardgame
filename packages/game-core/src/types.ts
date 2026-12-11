@@ -8,6 +8,8 @@ import type {
   Phase,
   PlayerId,
   PromptCard,
+  ReactionCounts,
+  ReactionKind,
   ResponseCard,
   Settings,
   SubmissionId,
@@ -36,7 +38,12 @@ export interface RoundState {
   expectedPlayerIds: PlayerId[];
   submissions: Submission[];
   winner: { playerId: PlayerId; submissionId: SubmissionId } | null;
+  swappedPlayerIds: PlayerId[];
+  reactions: RoundReactions;
 }
+
+/** Who placed which reaction on which submission; the view shows only counts and the viewer's own. */
+export type RoundReactions = Record<SubmissionId, Partial<Record<ReactionKind, PlayerId[]>>>;
 
 export interface CardLookup {
   prompts: Record<CardId, PromptCard>;
@@ -51,6 +58,7 @@ export interface GameOver {
 export interface PlayRecord {
   playerId: PlayerId;
   cardIds: CardId[];
+  reactions: ReactionCounts;
 }
 
 /** A round as it ended: `winnerId` is null when it was skipped or the game ended before a pick. */
@@ -60,6 +68,7 @@ export interface RoundRecord {
   promptId: CardId;
   plays: PlayRecord[];
   winnerId: PlayerId | null;
+  swaps: PlayerId[];
 }
 
 export interface DepartedPlayer {

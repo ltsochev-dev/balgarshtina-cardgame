@@ -59,6 +59,13 @@ function eventToast(event: GameEvent, store: RoomStore): void {
         isMe(event.playerId) ? 'Вече ти си домакин' : `${name(event.playerId)} е новият домакин`,
       );
       break;
+    case 'handSwapped':
+      toast(
+        isMe(event.playerId)
+          ? 'Смени картите си (−1 точка)'
+          : `${name(event.playerId)} смени картите си (−1 точка)`,
+      );
+      break;
     case 'roundSkipped':
       toast('Рундът беше пропуснат');
       break;

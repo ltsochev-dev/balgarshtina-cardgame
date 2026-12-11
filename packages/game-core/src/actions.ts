@@ -5,20 +5,23 @@ import type {
   GameErrorCode,
   GameEvent,
   PlayerId,
+  ReactionKind,
   Settings,
   SubmissionId,
 } from '@balgarshtina/protocol';
-import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
-import { drawCards, hasEnoughCards, loadDecks, refreshDecks } from './decks';
+import { HAND_SWAP_COST, MIN_PLAYERS } from '@balgarshtina/protocol/constants';
+import { discardResponses, drawCards, hasEnoughCards, loadDecks, refreshDecks } from './decks';
 import { copySettings, emptyGameLog, resetToLobby } from './game';
 import { isMidGame, removePlayer } from './membership';
 import { findPlayer, firstJudge, normalizeNickname } from './players';
+import { toggleReaction } from './reactions';
 import {
   advanceIfAllSubmitted,
   clearRound,
   currentPrompt,
   endGame,
   recordRound,
+  rerecordRound,
   skipRound,
   startRound,
 } from './round';
@@ -157,6 +160,46 @@ export function submit(turn: Turn, cardIds: CardId[]): Outcome {
   player.hand = player.hand.filter((id) => !cardIds.includes(id));
   round.submissions.push({ id: null, playerId: player.id, cardIds: [...cardIds], revealed: false });
   advanceIfAllSubmitted(game, events);
+  return undefined;
+}
+
+function responsesLeft(game: GameState): number {
+  return game.responseDeck.length + game.responseDiscard.length;
+}
+
+/** The new hand is drawn before the old one is discarded, so a reshuffle cannot hand back the same cards. */
+export function swapHand(turn: Turn): Outcome {
+  const { game, events } = turn;
+  const player = actingPlayer(turn);
+  if (!player) return 'PLAYER_NOT_FOUND';
+  const round = game.round;
+  if (game.phase !== 'submitting' || !round) return 'WRONG_PHASE';
+  if (hasSubmitted(round, player.id)) return 'ALREADY_SUBMITTED';
+  if (round.swappedPlayerIds.includes(player.id)) return 'ALREADY_SWAPPED';
+  if (player.score < HAND_SWAP_COST) return 'NOT_ENOUGH_POINTS';
+  if (player.hand.length === 0 || responsesLeft(game) === 0) return 'NOT_ENOUGH_CARDS';
+  const oldHand = player.hand;
+  player.hand = [];
+  drawCards(game, player, oldHand.length);
+  discardResponses(game, oldHand);
+  player.score = Math.max(0, player.score - HAND_SWAP_COST);
+  round.swappedPlayerIds.push(player.id);
+  events.push({ type: 'handSwapped', playerId: player.id });
+  return undefined;
+}
+
+export function react(turn: Turn, submissionId: SubmissionId, reaction: ReactionKind): Outcome {
+  const { game } = turn;
+  const player = actingPlayer(turn);
+  if (!player) return 'PLAYER_NOT_FOUND';
+  const round = game.round;
+  if ((game.phase !== 'judging' && game.phase !== 'roundResult') || !round) return 'WRONG_PHASE';
+  const submission = round.submissions.find((candidate) => candidate.id === submissionId);
+  if (!submission || submission.id === null) return 'SUBMISSION_NOT_FOUND';
+  if (!submission.revealed) return 'NOT_ALLOWED';
+  if (submission.playerId === player.id) return 'CANNOT_TARGET_SELF';
+  toggleReaction(round, submission.id, reaction, player.id);
+  if (round.winner) rerecordRound(game, round);
   return undefined;
 }
 

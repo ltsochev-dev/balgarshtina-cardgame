@@ -8,6 +8,7 @@ import type {
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { CardBack, PromptCard, ResponseFace } from '@/components/Cards';
+import { ReactionBar } from '@/components/ReactionBar';
 import { Button } from '@/components/ui/button';
 import { sendAction } from '@/game/store';
 import { CARD_SPRING, FLIP_SPRING, STACK_SHIFT, stackPose } from '@/lib/card-motion';
@@ -157,6 +158,13 @@ function SubmissionCard({
           )}
         </AnimatePresence>
       </div>
+      {submission.revealed && (
+        <ReactionBar
+          submissionId={submission.id}
+          reactions={submission.reactions}
+          canReact={!mine}
+        />
+      )}
     </div>
   );
 }

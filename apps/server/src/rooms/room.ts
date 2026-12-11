@@ -57,6 +57,8 @@ export interface Connection {
   disconnect(): Promise<void>;
 }
 
+const REACTIONS_PER_SECOND = 10;
+
 const CLOSE_REASONS: Record<WsCloseCode, string> = {
   [WS_CLOSE.REPLACED]: 'replaced',
   [WS_CLOSE.UNAUTHORIZED]: 'unauthorized',
@@ -69,6 +71,7 @@ const CLOSE_REASONS: Record<WsCloseCode, string> = {
 export class Room {
   private readonly sockets = new Map<PlayerId, RoomSocket>();
   private readonly tokenHashes: Map<string, PlayerId>;
+  private readonly recentReactions = new Map<PlayerId, number[]>();
   private readonly writer: SnapshotWriter;
   private readonly historyWriter: GameHistoryWriter;
   private queue: Promise<unknown> = Promise.resolve();
@@ -285,6 +288,10 @@ export class Room {
   }
 
   private perform(playerId: PlayerId, action: ClientAction, requestId: RequestId): void {
+    if (action.type === 'react' && this.isReactingTooFast(playerId)) {
+      this.send(playerId, { t: 'error', id: requestId, code: 'RATE_LIMITED' });
+      return;
+    }
     const gameAction: GameAction =
       action.type === 'startGame'
         ? {
@@ -301,6 +308,15 @@ export class Room {
     }
     this.send(playerId, { t: 'ack', id: requestId });
     this.commit(result.state, result.events);
+  }
+
+  private isReactingTooFast(playerId: PlayerId): boolean {
+    const now = this.ctx.now();
+    const recent = (this.recentReactions.get(playerId) ?? []).filter((at) => now - at < 1_000);
+    const tooFast = recent.length >= REACTIONS_PER_SECOND;
+    if (!tooFast) recent.push(now);
+    this.recentReactions.set(playerId, recent);
+    return tooFast;
   }
 
   private applyAs(playerId: PlayerId, action: GameAction) {
@@ -342,6 +358,9 @@ export class Room {
   private dropDepartedPlayers(events: GameEvent[]): void {
     for (const [hash, playerId] of this.tokenHashes) {
       if (!this.hasPlayer(playerId)) this.tokenHashes.delete(hash);
+    }
+    for (const playerId of this.recentReactions.keys()) {
+      if (!this.hasPlayer(playerId)) this.recentReactions.delete(playerId);
     }
     for (const [playerId, socket] of this.sockets) {
       if (this.hasPlayer(playerId)) continue;

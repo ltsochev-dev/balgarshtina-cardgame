@@ -2,6 +2,8 @@ import type { Settings } from './game';
 
 export const MIN_PLAYERS = 3;
 
+export const HAND_SWAP_COST = 1;
+
 export const DEFAULT_SETTINGS: Settings = {
   locale: 'bg',
   packIds: [],
