@@ -52,7 +52,7 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 { t: 'state', version: 42, view: PlayerView }                       // after every change: the full view for this player
 { t: 'ack',   id: 'a17' }
 { t: 'error', id: 'a17', code: 'WRONG_PHASE', message?: '…' }
-{ t: 'event', event: { type: 'roundWon', playerId, submissionId, cards } } // one-off: animations and toasts only
+{ t: 'event', event: { type: 'roundWon', playerId, submissionId, cards } } // one-off: animations and toasts only; one per winner on a tied vote
 ```
 
 - The UI **only draws from `state`**. `event` messages are optional extras.
@@ -79,7 +79,7 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 
 ## Error codes
 
-- **Game codes** (from `game-core`): `WRONG_PHASE`, `NOT_HOST`, `NOT_JUDGE`, `IS_JUDGE`, `PLAYER_NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_JOINED`, `NOT_IN_ROUND`, `NOT_ENOUGH_PLAYERS`, `ROOM_FULL`, `NICKNAME_TAKEN`, `INVALID_SETTINGS`, `NOT_ENOUGH_CARDS`, `CARD_NOT_IN_HAND`, `WRONG_CARD_COUNT`, `ALREADY_SUBMITTED`, `SUBMISSION_NOT_FOUND`, `ALREADY_REVEALED`, `NOT_ALL_REVEALED`, `CANNOT_TARGET_SELF`, `NOT_ENOUGH_POINTS`, `ALREADY_SWAPPED`.
+- **Game codes** (from `game-core`): `WRONG_PHASE`, `NOT_HOST`, `NOT_JUDGE`, `IS_JUDGE`, `PLAYER_NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_JOINED`, `NOT_IN_ROUND`, `NOT_ENOUGH_PLAYERS`, `ROOM_FULL`, `NICKNAME_TAKEN`, `INVALID_SETTINGS`, `NOT_ENOUGH_CARDS`, `CARD_NOT_IN_HAND`, `WRONG_CARD_COUNT`, `ALREADY_SUBMITTED`, `SUBMISSION_NOT_FOUND`, `ALREADY_REVEALED`, `NOT_ALL_REVEALED`, `CANNOT_TARGET_SELF`, `NOT_ENOUGH_POINTS`, `ALREADY_SWAPPED`, `ALREADY_VOTED`, `NOT_A_VOTER`.
 - **Transport codes**: `BAD_REQUEST` (malformed WebSocket message or invalid HTTP body), `UNAUTHORIZED`, `ROOM_NOT_FOUND`, `RATE_LIMITED` (HTTP rate limits, and more than 10 `react` actions a second from one player), `CARD_EXISTS`, `INTERNAL`.
 - `ErrorCode` is both sets together; they don't overlap.
 
@@ -93,13 +93,15 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 ## What `PlayerView` contains
 
 - Your own hand (card IDs and text); for everyone else, only `handCount`
-- Players: id, nickname, score, online, isHost, isJudge, inRound (answering this round: not the judge, not skipped, not joined mid-round), hasSubmitted, swappedThisRound, handCount
-- Phase and settings
-- `round`: number, judge, prompt (text, pick, draw), `submittedCount`, `submissions`, `mySubmission`, `winner`
-  - `submissions` is empty during `submitting`. From `judging` on, each is `{ id, revealed, cards?, reactions }`, with `cards` only once revealed. After the pick every submission has `cards` and its owner's `playerId`
+- Players: id, nickname, score, online, isHost, isJudge, inRound (answering this round: not the judge, not skipped, not joined mid-round), hasSubmitted, hasVoted, swappedThisRound, handCount
+- Phase (`lobby`, `submitting`, `judging`, `voting`, `roundResult`, `gameOver`) and settings (including `mode: 'judge' | 'vote'`)
+- `round`: number, `judgeId` (null in vote mode), prompt (text, pick, draw), `submittedCount`, `submissions`, `mySubmission`, `winners`, `voterIds`, `myVote`
+  - `submissions` is empty during `submitting`. From `judging` or `voting` on, each is `{ id, revealed, cards?, reactions }`, with `cards` only once revealed (in `voting` all are). Once the round is decided every submission has `cards` and its owner's `playerId`; in vote mode also `votes` (the count) and `voterIds`
+  - `winners`: `[{ playerId, submissionId }]`, empty until the round is decided; one entry in judge mode, several on a tied vote
+  - `voterIds`: who votes this round (vote mode; empty otherwise). `myVote`: the submission you voted for, or `null`. Nobody else's vote is in the view before the result
   - `reactions`: `{ counts: { laugh, fire, skull, down }, mine: ReactionKind[] }`: anonymous counts, and which reactions you placed
   - `mySubmission`: the cards you played this round, or `null`, so you can still see them after they leave your hand
 - `gameOver`: `null`, or `{ reason: 'scoreLimit' | 'promptsExhausted' | 'notEnoughPlayers', winnerIds, awards, cardOfTheGame }`
   - `awards`: at most four `{ kind, players: [{ id, nickname }], count }`, with `kind` one of `streak`, `laughs`, `fire`, `boos`, `swaps`, `strictJudge` (rules in [game-rules.md](game-rules.md#awards-and-the-card-of-the-game)). `players` has several entries on a tie, and carries nicknames because a player who left can still hold an award
   - `cardOfTheGame`: `{ roundNumber, prompt, cards, player: { id, nickname }, reactions }` or `null`
-- **Never:** other players' hands, the draw piles, the RNG state, the text of unrevealed submissions, who played a submission before the pick, who placed a reaction
+- **Never:** other players' hands, the draw piles, the RNG state, the text of unrevealed submissions, who played a submission before the pick, who placed a reaction, who voted for what before the result

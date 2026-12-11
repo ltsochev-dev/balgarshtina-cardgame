@@ -71,8 +71,8 @@ describe('votingState', () => {
 });
 
 describe('voterNames', () => {
-  it('lists the voters, the viewer first as "ти"', () => {
-    expect(voterNames(view, ['a', 'me', 'b'])).toBe('ти, Мария и Петър');
+  it('lists the voters, the viewer first as "Ти"', () => {
+    expect(voterNames(view, ['a', 'me', 'b'])).toBe('Ти, Мария и Петър');
     expect(voterNames(view, ['b'])).toBe('Петър');
     expect(voterNames(view, [])).toBe('');
   });

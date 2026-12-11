@@ -15,8 +15,10 @@ No I/O, no `Math.random()`, no `Date.now()`. Every rule can be unit-tested with 
 ## Roles
 
 - **Host:** created the room. Can change settings, start the game, kick players, skip a player, skip a round and start the next round. If the host leaves, the role passes to the first online player in seat order (or the first player, if nobody is online).
-- **Judge:** rotates every round by seat. Doesn't play a card that round; reveals the submissions, picks the winner, and can start the next round.
-- **Players:** everyone else that round.
+- **Judge** (judge mode only): rotates every round by seat. Doesn't play a card that round; reveals the submissions, picks the winner, and can start the next round.
+- **Players:** everyone else that round. In vote mode there is no judge: everyone plays and everyone votes (see [Vote mode](#vote-mode)).
+
+`Settings.mode` is `'judge'` (the default) or `'vote'`. It is chosen on the create screen and can be changed by the host in the lobby only.
 
 ## Cards
 
@@ -27,16 +29,18 @@ No I/O, no `Math.random()`, no `Date.now()`. Every rule can be unit-tested with 
 ## Phases
 
 ```
-lobby → submitting → judging → roundResult → submitting → … → gameOver
+judge mode: lobby → submitting → judging → roundResult → submitting → … → gameOver
+vote mode:  lobby → submitting → voting  → roundResult → submitting → … → gameOver
 ```
 
-| Phase         | What happens                                                                                                                                 |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lobby`       | Players join; the host picks packs and the score limit; the host sends `startGame` (needs ≥3 players)                                        |
-| `submitting`  | Every non-judge plays `pick` cards. The UI shows "Waiting for: …" with online/offline status                                                 |
-| `judging`     | Submissions are **shuffled** and shown face-down. The judge flips them one at a time (`reveal`), then `pick`s a winner once all are revealed |
-| `roundResult` | The winner gets +1 point and owners are revealed (event `roundWon`). Hands are refilled, the judge rotates, the next prompt is turned over   |
-| `gameOver`    | Someone reached the score limit, or the prompt deck ran out (see below)                                                                      |
+| Phase         | What happens                                                                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lobby`       | Players join; the host picks packs and the score limit; the host sends `startGame` (needs ≥3 players)                                                    |
+| `submitting`  | Every non-judge plays `pick` cards. The UI shows "Waiting for: …" with online/offline status                                                             |
+| `judging`     | Judge mode. Submissions are **shuffled** and shown face-down. The judge flips them one at a time (`reveal`), then `pick`s a winner once all are revealed |
+| `voting`      | Vote mode. Submissions are **shuffled** and shown face up at once; every player with a card votes for someone else's (`vote`)                            |
+| `roundResult` | The winner(s) get +1 point and owners are revealed (event `roundWon`). Hands are refilled, the judge rotates, the next prompt is turned over             |
+| `gameOver`    | Someone reached the score limit, or the prompt deck ran out (see below)                                                                                  |
 
 ## Actions
 
@@ -48,11 +52,12 @@ lobby → submitting → judging → roundResult → submitting → … → game
 | { type: 'submit'; cardIds }                               // non-judges in this round, submitting phase
 | { type: 'reveal'; submissionId }                          // judge only, judging phase, any order
 | { type: 'pick'; submissionId }                            // judge only, once all are revealed
+| { type: 'vote'; submissionId }                            // vote mode: this round's voters, voting phase, once, not your own
 | { type: 'swapHand' }                                      // any player, submitting phase, before submitting; costs a point
-| { type: 'react'; submissionId; reaction }                 // any player, revealed submissions in judging and roundResult
+| { type: 'react'; submissionId; reaction }                 // any player, revealed submissions in judging, voting and roundResult
 | { type: 'nextRound' }                                     // host or this round's judge, roundResult phase
-| { type: 'skipPlayer'; playerId }                          // host, submitting phase
-| { type: 'skipRound' }                                     // host, submitting or judging phase
+| { type: 'skipPlayer'; playerId }                          // host, submitting phase (a player) or voting phase (a voter)
+| { type: 'skipRound' }                                     // host, submitting, judging or voting phase
 | { type: 'playAgain' }                                     // host, gameOver phase: back to the lobby
 | { type: 'leave' }
 
@@ -89,7 +94,7 @@ Validation is always: right phase, right role, the player is in this round, the 
 
 - `updateSettings` checks only that `maxPlayers` is not below the current player count and that a `firstJudge` player is in the room (`INVALID_SETTINGS`). Field ranges are checked by the zod schema at the gateway, not again in `game-core`.
 - `startGame` needs at least `MIN_PLAYERS` (3) players, offline ones included. The pool needs at least one prompt and `players × handSize` responses (`NOT_ENOUGH_CARDS`); extra draws aren't counted. Pool card ids are assumed unique.
-- The first judge comes from `settings.firstJudge`: `{ kind: 'host' }` (the default: whoever is host at the start), `{ kind: 'random' }` (drawn from the game's seed at `startGame`) or `{ kind: 'player', playerId }`, which the host picks in the lobby. If that player leaves the lobby, the setting goes back to `host`. After that the judge is the next higher seat after the last judge, wrapping around, so leaving and joining don't break the rotation.
+- In judge mode the first judge comes from `settings.firstJudge`: `{ kind: 'host' }` (the default: whoever is host at the start), `{ kind: 'random' }` (drawn from the game's seed at `startGame`) or `{ kind: 'player', playerId }`, which the host picks in the lobby. If that player leaves the lobby, the setting goes back to `host`. After that the judge is the next higher seat after the last judge, wrapping around, so leaving and joining don't break the rotation. Vote mode ignores `firstJudge` and never sets `lastJudgeSeat`.
 
 ### Hands
 
@@ -114,10 +119,22 @@ Validation is always: right phase, right role, the player is in this round, the 
 ### Reactions
 
 - Kinds: `laugh` 😂, `fire` 🔥, `skull` 💀, `down` 👎 (`reactionKindSchema`). `react` is a **toggle**: the same reaction again removes it. A player may hold several different reactions on one submission.
-- Only on revealed submissions (`NOT_ALLOWED` on a face-down one), in `judging` and `roundResult`; they close at `nextRound`. Every player may react, the judge and players sitting out included, but **not to their own submission** (`CANNOT_TARGET_SELF`).
+- Only on revealed submissions (`NOT_ALLOWED` on a face-down one), in `judging`, `voting` and `roundResult`; they close at `nextRound`. Every player may react, the judge and players sitting out included, but **not to their own submission** (`CANNOT_TARGET_SELF`).
 - `round.reactions` is keyed by submission, then reaction, holding player ids, so toggling and "mine" work and every reaction goes through the reducer. The view has only counts and `mine` per submission, never who reacted: that could reveal who played what before the pick.
 - The log's plays carry reaction counts (`PlayRecord.reactions`) for the game-over awards. A won round is recorded at the pick and re-recorded when someone reacts during `roundResult`. Reactions are not saved to history and don't feed the card stats; 👎 is a "booo", not card-quality feedback.
 - The Room drops more than 10 `react` actions a second from one player with `RATE_LIMITED`, as a guard against a stuck button.
+
+### Vote mode
+
+- **No judge:** `round.judgeId` is `null`, `PlayerSummary.isJudge` is false for everyone, and every player with enough cards answers.
+- **Voting starts** when every expected player has submitted. The submissions are shuffled and get their ids as in judge mode, but all are `revealed` at once; each client flips them in a quick stagger. `reveal` and `pick` get `WRONG_PHASE`.
+- **Voters** (`round.voterIds`) are the players with a submission this round, fixed when voting starts; players who joined mid-round are not voters (`NOT_A_VOTER`). With fewer than two submissions nobody has anything to vote for, so the round is skipped (`roundSkipped`).
+- **`vote { submissionId }`:** not your own (`CANNOT_TARGET_SELF`), once (`ALREADY_VOTED`). `round.votes` maps each voter to their choice.
+- **Secret votes:** until the round is decided the view shows only who has voted (`PlayerSummary.hasVoted`) and your own choice (`round.myVote`). From `roundResult` on, each submission carries `votes` (the count) and `voterIds`, besides its owner.
+- **Result:** when every voter has voted, the submissions with the most votes win; **ties share the win**, each owner gets +1 and a `roundWon` event. If no vote was cast at all (every voter was skipped), the round is skipped with no winner.
+- **Score limit:** everyone who reaches it in that round wins the game together (`gameOver.winnerIds`, in seat order).
+- **Stuck voters:** the host's `skipPlayer` works in `voting` for a voter who hasn't voted yet (`ALREADY_VOTED` otherwise, `NOT_A_VOTER` for anyone else): they stop being a voter and their submission stays in. `skipRound` works as in judging.
+- **Next round:** only the host (or a timer) sends `nextRound`; the host's client runs the 10-second countdown.
 
 ### Skips
 
@@ -128,19 +145,20 @@ Validation is always: right phase, right role, the player is in this round, the 
 
 - The departing player's hand goes to the response discard and their score is lost.
 - During `submitting` or `judging`: if the judge leaves, the round is skipped. If anyone else leaves, their submission is discarded and they're dropped from the round, which may start judging (or skip the round if no submission is left).
+- During `voting` the same holds for their submission, and they stop being a voter: their vote is dropped, and **votes for their card are cancelled**, so those voters choose again. If that leaves fewer than two submissions the round is skipped; if everyone left has voted, the round is decided.
 - During `roundResult` the finished round stays; the next judge follows the departed judge's seat.
 - If the room drops below `MIN_PLAYERS` during a game, the game ends with `notEnoughPlayers`. An unfinished round is discarded.
 
 ### Game end and play again
 
-- Reaching `scoreLimit` ends the game with the picker as the only winner, and the final round stays in the view.
+- Reaching `scoreLimit` ends the game with the round's winner as the only winner (in vote mode: every round winner who reached it), and the final round stays in the view.
 - `promptsExhausted` and `notEnoughPlayers`: the leaders win, ties allowed (if everyone has zero, everyone wins).
 - `playAgain` returns to the lobby: scores, hands, piles, the round and the game log are reset; players, settings and `seenPromptIds` are kept. The host then sends `startGame` again, because a new game needs a fresh pool and seed from the Room.
 
 ### Game log
 
-`GameState.log` records what game history needs: `startedAt` (from `startGame`, since game-core has no clock), every finished round (`number`, `judgeId`, `promptId`, each play's `playerId`, `cardIds` and reaction counts, `winnerId` or null, and `swaps`: who swapped their hand) and every player who left or was kicked mid-game with their score.
-A won round is recorded at the pick; any other round when it is thrown away (skip, judge left, game ended), so several rounds skipped in one action are all recorded. `viewFor` never includes the log. The Room saves it when the game reaches `gameOver` (see [data-model.md](data-model.md#game-history)).
+`GameState.log` records what game history needs: `startedAt` (from `startGame`, since game-core has no clock), every finished round (`number`, `mode`, `judgeId` (null in vote mode), `promptId`, each play's `playerId`, `cardIds`, reaction counts and `votes` (null in judge mode), `winnerIds` (empty when nobody won, one entry in judge mode, every tied winner in vote mode), and `swaps`: who swapped their hand) and every player who left or was kicked mid-game with their score.
+A won round is recorded at the pick (or when the last vote decides it); any other round when it is thrown away (skip, judge left, game ended), so several rounds skipped in one action are all recorded. `viewFor` never includes the log. The Room saves it when the game reaches `gameOver` (see [data-model.md](data-model.md#game-history)).
 
 ### Awards and the card of the game
 
@@ -149,16 +167,17 @@ When the phase is `gameOver`, `viewFor` reads the log through `awardsFor(log)` (
 - **Applause** is 😂 + 🔥 + 💀. 👎 is a reaction but not applause.
 - **Awards**, in this order, only when earned, at most four (`MAX_AWARDS`); the first four earned are kept:
 
-  | Kind          | Title         | Earned by                                                                                                                      | Minimum |
-  | ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------- |
-  | `streak`      | Серия         | longest run of round wins. Rounds you judged and skipped rounds don't break it; a round someone else won while you played does | 2       |
-  | `laughs`      | Шегаджия      | most 😂 received over the game                                                                                                 | 1       |
-  | `fire`        | Огън          | most 🔥 received                                                                                                               | 1       |
-  | `boos`        | Най-освиркван | most 👎 received                                                                                                               | 1       |
-  | `swaps`       | Капризен      | most hand swaps                                                                                                                | 1       |
-  | `strictJudge` | Строг съдия   | most picks, as judge, of the card with the least applause in its round while another card got more                             | 1       |
+  | Kind          | Title         | Earned by                                                                                                                                                 | Minimum |
+  | ------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+  | `streak`      | Серия         | longest run of round wins (a shared vote win counts). Rounds you judged and skipped rounds don't break it; a round someone else won while you played does | 2       |
+  | `laughs`      | Шегаджия      | most 😂 received over the game                                                                                                                            | 1       |
+  | `fire`        | Огън          | most 🔥 received                                                                                                                                          | 1       |
+  | `boos`        | Най-освиркван | most 👎 received                                                                                                                                          | 1       |
+  | `swaps`       | Капризен      | most hand swaps                                                                                                                                           | 1       |
+  | `strictJudge` | Строг съдия   | most picks, as judge, of the card with the least applause in its round while another card got more (judge mode rounds only)                               | 1       |
 
 - **Ties share an award**: every tied player is listed, in the order they first appear in the log.
+- A voted round's winners count like a judge's pick: every tied winner's play is a winning play.
 - **Card of the game:** the winning play with the most applause, with its prompt and reaction counts; on a tie the earlier round. None when no winning card got any applause.
 - Players who left mid-game can still earn awards and the card of the game; the view names them from `log.departed`. If a card has since left the catalog, the card of the game is left out.
 
@@ -171,7 +190,7 @@ There are no turn timers in the MVP; it's a game among friends. Games can't get 
 - the host role passing to someone else when the host leaves
 - the server's idle-room cleanup (~30 minutes with nobody connected)
 
-One client-side exception: on the result screen the judge's client counts down 10 seconds on "Следващ рунд" and then sends `nextRound` as the judge. If the judge is offline, the host starts the next round by hand.
+One client-side exception: on the result screen the judge's client (the host's, in vote mode) counts down 10 seconds on "Следващ рунд" and then sends `nextRound`. If the judge is offline, the host starts the next round by hand.
 
 Later, optional per-room timers (off / 60s / 90s) send exactly the same `skipPlayer` / `skipRound` / `nextRound` actions with `by: byTimer`. The rules don't change.
 
@@ -224,11 +243,7 @@ Example: hand 6, draw 1, play 2, leaving 5; the end-of-round refill brings it ba
 
 ## Fair reveals
 
-- In `judging`, face-down submissions are sent as `{ id, revealed: false }` **without their text**. Otherwise anyone could read them early with the browser's dev tools.
-- Submissions are **shuffled** when judging starts, so the order players submitted in doesn't give away who played what.
+- In `judging`, face-down submissions are sent as `{ id, revealed: false }` **without their text**. In `voting` every card is face up, but votes stay secret until the result. Otherwise anyone could read them early with the browser's dev tools.
+- Submissions are **shuffled** when judging (or voting) starts, so the order players submitted in doesn't give away who played what.
 - Submissions are anonymous (`submissionId`) until the winner is picked. The `roundWon` event then reveals who played what.
 - The judge flips cards one at a time, and every screen flips them at the same moment because the flip comes from the server's state.
-
-## Possible game mode later
-
-A "voting" mode with no judge: everyone plays a card, everyone votes for a card that isn't theirs, and the most votes wins. Only the `judging` phase would differ (specced in [roadmap.md](roadmap.md#4-everyone-votes-mode)).

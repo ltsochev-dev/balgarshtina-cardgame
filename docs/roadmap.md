@@ -8,7 +8,7 @@ The other docs describe only what exists: when a feature ships, move its rules i
 | 1   | Swap your hand for a point     | game-core, protocol, web                                                                |                       | ✅ Done |
 | 2   | Reactions (😂 🔥 💀 👎)        | game-core, protocol, web                                                                |                       | ✅ Done |
 | 3   | Game over screen with confetti | game-core (awards), protocol, web                                                       | 1, 2                  | ✅ Done |
-| 4   | "Everyone votes" mode          | game-core, protocol, web, history schema, admin card stats                              | 2                     |         |
+| 4   | "Everyone votes" mode          | game-core, protocol, web, history schema, admin card stats                              | 2                     | ✅ Done |
 | 5   | Spectator and TV view          | game-core (public view), server (Room, gateway), web                                    | 4                     |         |
 | 6   | Pack file format and importer  | protocol (schema), server (importer, CLI, seeder), admin (import, export), cards schema | can be built any time |         |
 | —   | More packs                     | content: themes and drafts, see [More packs](#more-packs)                               | 6                     |         |
@@ -27,23 +27,9 @@ Done. The rules are in [game-rules.md](game-rules.md#reactions), the view in [pr
 
 Done. The awards and card of the game are in [game-rules.md](game-rules.md#awards-and-the-card-of-the-game), the view in [protocol.md](protocol.md#what-playerview-contains), the modal and confetti in [ui.md](ui.md#animations), the reasons in [decisions.md](decisions.md) (#97–#101). Vote mode (feature 4) should treat a voted round's winners like a judge's pick in `awardsFor`; "Строг съдия" stays judge mode only.
 
-## 4. "Everyone votes" mode
+## 4. "Everyone votes" mode ✅
 
-No judge: everyone plays a card each round, then everyone votes for the funniest. Chosen when the room is created; the host can still change it in the lobby.
-
-- **Setting:** `Settings.mode: 'judge' | 'vote'`, default `'judge'`. On the create screen (next to 18+ and packs) and in the lobby settings. In vote mode the "first judge" setting is hidden and ignored.
-- **Phases:** `lobby → submitting → voting → roundResult → … → gameOver`. `voting` is a new phase; `judging` is used only in judge mode.
-- **Submitting:** everyone in the round plays, nobody is judge (`PlayerSummary.isJudge` is false for all; `round.judgeId` is `null`).
-- **Voting:** when submissions are complete they are shuffled and **all shown face up at once** (each client flips them in a quick stagger, so it still feels like a reveal). Nobody has to flip them by hand.
-- **Vote:** `{ type: 'vote', submissionId }`. Voters are the players with a submission this round. You can't vote for your own (`CANNOT_TARGET_SELF`). A vote is final (`ALREADY_VOTED`); the UI has a confirm button like the judge's.
-- **Secret votes:** the view shows who has voted (a check mark, like "played") but not for what, until the result.
-- **Stuck voters:** the host's `skipPlayer` also works in `voting` and drops that player's vote (their submission stays in). `skipRound` works as in judging.
-- **Result:** when every voter has voted, the submission(s) with the most votes win and each owner gets +1. **Ties share the win** (each tied owner gets +1); with 3–4 players ties are common and a coin flip would feel unfair. The result shows the vote count on every card and, like judge mode, every owner.
-- **Score limit:** if several players reach it in the same round, they all win (`gameOver.winnerIds` already allows several).
-- **Next round:** the host's client runs the 10-second "Следващ рунд" countdown (the judge's client does in judge mode).
-- **Minimum players:** still 3 (each player then votes between the two other cards).
-- **Log and history:** `RoundRecord.winnerIds: PlayerId[]` replaces `winnerId` (judge mode has one entry) and each play gets `votes`. `rounds.mode`, and `plays.votes int null` (null in judge mode). `rounds.winner_id` stays for judge mode only; a round's winners are its plays with `won = true`, and a skipped round is one with no winning play. Card stats switch to that rule.
-- **Errors added:** `ALREADY_VOTED`, `NOT_A_VOTER`.
+Done. The rules are in [game-rules.md](game-rules.md#vote-mode), the view and errors in [protocol.md](protocol.md#what-playerview-contains), the history columns and card stats rule in [data-model.md](data-model.md#game-history), the UI in [ui.md](ui.md#animations), the reasons in [decisions.md](decisions.md) (#102–#111). The TV view (feature 5) should show `voting` like `judging`: all cards face up, the vote progress, then the counts and voters at the result.
 
 ## 5. Spectator and TV view
 

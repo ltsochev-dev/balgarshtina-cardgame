@@ -30,11 +30,11 @@ function joinNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} и ${names.at(-1)}`;
 }
 
-/** "Ти" for the viewer; a voter who has since left shows as "Някой". */
+/** "Ти" (first) for the viewer; a voter who has since left shows as "Някой". */
 export function voterNames(view: PlayerView, voterIds: readonly PlayerId[]): string {
   const mine = voterIds.includes(view.playerId);
   const others = voterIds.filter((id) => id !== view.playerId).map((id) => nicknameOf(view, id));
-  return joinNames(mine ? ['ти', ...others] : others);
+  return joinNames(mine ? ['Ти', ...others] : others);
 }
 
 export function votesLabel(count: number): string {

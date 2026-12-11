@@ -127,7 +127,7 @@ room_snapshots  code text pk, state jsonb, version int, updated_at timestamptz
 ```
 
 `state` holds `{ game: GameState, tokenHashes: { [sha256(token)]: playerId } }` (`RoomSnapshot` in `apps/server/src/rooms/ports.ts`, minus `code` and `version`). `game.log` carries the current game's round log until the game is saved to history.
-Snapshots written before a field existed get its empty value when they load (`PostgresSnapshotStore`): the log, retired cards, and the round's hand swaps and reactions (with zero counts on old log plays).
+Snapshots written before a field existed get its empty value when they load (`PostgresSnapshotStore`): the log, retired cards, and the round's hand swaps and reactions (with zero counts on old log plays). Snapshots from before vote mode load as judge games: `settings.mode` `'judge'`, the round's `winner` becomes `winners`, empty `voterIds` and `votes`, and log rounds get `mode`, `winnerIds` from `winnerId`, and `votes: null` on plays.
 Written asynchronously after each action, and all at once on `SIGTERM`. Loaded when the server starts. Deleted when a room is cleaned up.
 `PostgresSnapshotStore` writes it with a plain upsert on `code`: the room's `SnapshotWriter` already sends one write at a time, newest last, so the row needs no version check.
 
@@ -160,9 +160,10 @@ rounds                                -- every round that was dealt, skipped one
   id            serial pk
   game_id       int fk → games (on delete cascade)
   number        int
-  judge_id      int fk → game_players (on delete cascade)
+  mode          text  ('judge' | 'vote') default 'judge'
+  judge_id      int fk → game_players null (on delete cascade)    -- null in vote mode
   prompt_card_id int                  -- cards.id, no foreign key (see below)
-  winner_id     int fk → game_players null (on delete cascade)   -- null: skipped, or the game ended before a pick
+  winner_id     int fk → game_players null (on delete cascade)   -- judge mode only: the pick; null when skipped, and always in vote mode
   UNIQUE (game_id, number)
   INDEX (prompt_card_id)
 
@@ -171,20 +172,22 @@ plays                                 -- one submission
   round_id      int fk → rounds (on delete cascade)
   game_player_id int fk → game_players (on delete cascade)
   card_ids      int[]                 -- cards.id in the order played, because order matters when pick=2
-  won           boolean default false
+  won           boolean default false -- a winning play; several in a round on a tied vote
+  votes         int null              -- votes the play got; null in judge mode
   INDEX (round_id), INDEX (game_player_id)
 ```
 
 - **Card ids are `cards.id`.** The catalog hands out database ids as strings; `PostgresGameHistory` turns them back into integers (`databaseCardId`) and refuses anything else, which fails the whole save.
 - **No foreign keys to `cards`:** `plays.card_ids` is an array and cannot have one, and `prompt_card_id` follows it so both behave alike. Cards should be retired (`active = false`), not deleted; a deleted card's id stays in history and simply stops joining.
-- **Skipped rounds are recorded** with `winner_id` null and the plays made before the skip. Prompt stats need them (a prompt that is often skipped is a bad prompt); response stats ignore plays in rounds without a winner, since those could not win.
+- **A round's winners are its plays with `won = true`**, in both modes; a skipped round is one with no winning play. `rounds.winner_id` stays for judge mode, where it repeats the one winning play's player.
+- **Skipped rounds are recorded** with no winning play and the plays made before the skip. Prompt stats need them (a prompt that is often skipped is a bad prompt); response stats ignore plays in rounds without a winner, since those could not win.
 - `user_id` from the first sketch is left out until player accounts exist.
 - History is append-only and never edited, so the admin shows it read-only.
 
 ### Saving a finished game
 
 The round log lives in `GameState.log` (game-core): `{ startedAt, rounds: RoundRecord[], departed: DepartedPlayer[] }`.
-The reducer appends a `RoundRecord` when the judge picks a winner and when a round without a winner is thrown away (skipped, judge left, game ended), and a `DepartedPlayer` when someone leaves or is kicked mid-game.
+The reducer appends a `RoundRecord` when the judge picks a winner (or the last vote decides the round) and when a round without a winner is thrown away (skipped, judge left, game ended), and a `DepartedPlayer` when someone leaves or is kicked mid-game.
 `startGame` resets it with `startedAt` from the action; `playAgain` clears it. `viewFor` never sends it. Because it is part of `GameState`, it is in every room snapshot and survives a restart.
 
 When `Room.commit` sees the phase change to `gameOver`, it builds a `FinishedGame` (`rooms/finished-game.ts`) and hands it to its `GameHistoryWriter`, which calls the `GameHistoryStore` port (`RoomContext.history`) without waiting: the room's queue goes on at once.
@@ -195,8 +198,8 @@ A snapshot written before the log existed is loaded with an empty log and no `st
 
 `PostgresCardStats` (`admin/postgres-card-stats.ts`) lists every card of a type (optionally one pack, optionally games of one locale), played or not:
 
-- **Responses:** `plays` and `wins` over plays in rounds with a winner. Each card of a pick-2/3 play counts the play and the win.
-- **Prompts:** `rounds` dealt, `skipped` (no winner) and `submissions` in judged rounds.
+- **Responses:** `plays` and `wins` over plays in rounds with a winner (a round with a `won` play, judged or voted). Each card of a pick-2/3 play counts the play and the win; every tied winner of a vote counts a win.
+- **Prompts:** `rounds` dealt, `skipped` (no winning play) and `submissions` in rounds with a winner.
 
 `admin/card-stats.ts` adds the win rate, skip rate and average submissions, applies the minimum-plays threshold and sorts (cards with no value last). It is pure and unit-tested.
 
@@ -213,7 +216,7 @@ Code: `apps/server/src/admin/` (`index.ts` registers it, `resources.ts` holds th
   It runs in its own Fastify plugin scope, so its cookie, session, form-body and multipart parsers stay away from `/api`. `/admin` is only served when `ADMIN_COOKIE_SECRET` is set.
 - `@adminjs/sql` reads the tables with its own small knex pool (`pg` underneath), closed with the app. AdminJS marks every NOT NULL column required, so columns with a default are set `isRequired: false`.
 - Resources, under "Съдържание": Packs, Cards, Card translations (`card_locales`), Pack translations (`pack_locales`) and Card requests; under "Достъп": Admin users; under "История": Games, Game players, Rounds and Plays. `room_snapshots` is not exposed.
-- **History resources are read-only** (new, edit, delete and bulk delete off), newest first. `rounds.prompt_card_id` and `plays.card_ids` are declared as references to `cards` in the resource options (there is no foreign key), so AdminJS links each card; `games.settings` shows as key-value.
+- **History resources are read-only** (new, edit, delete and bulk delete off), newest first. `rounds.prompt_card_id` and `plays.card_ids` are declared as references to `cards` in the resource options (there is no foreign key), so AdminJS links each card; `games.settings` shows as key-value. Rounds list and filter by `mode`; plays show `votes`.
 - The **"Статистика на картите"** page (`CardStats.tsx`, handler `cardStatsHandler`) shows response or prompt cards with their counts and rates, filtered by pack, game locale and a minimum number of plays (rounds, for prompts), sorted by clicking a column. The client posts its filters; the handler parses them with zod, falling back to the defaults field by field.
 - **Cards:** a `before` hook on new and edit normalizes the text (`normalizeCardText`), derives `pick` from the blanks (so it is not on the form), forces `draw` to 0 for responses and checks prompts have 1–3 blanks (`card-fields.ts`).
   A new card is active unless the form explicitly unticks it. **Card translations** must have as many blanks as the card's `pick`.
