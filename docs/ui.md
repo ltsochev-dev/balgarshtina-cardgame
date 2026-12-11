@@ -88,4 +88,4 @@ A room link without a stored seat shows the join form (room info from `GET /api/
 **Local storage:** `balgarshtina.sessions` maps a room code to `{ playerId, playerToken, savedAt, pendingSettings? }` (newest 20 kept);
 `balgarshtina.nickname` pre-fills the name field. Close codes 4001–4005 forget the seat (4000 offers "Играй тук" instead); any other close reconnects with backoff (0.3 s → 8 s), and again at once when the tab becomes visible or the network returns.
 
-**Not done yet:** sounds and vibration, undoing a played card (the protocol has no action for it), English UI.
+**Not done yet:** sounds and vibration, undoing a played card (the protocol has no action for it), English UI. Planned screens (hand swap, reactions, game over modal, voting, TV view) are specced in [roadmap.md](roadmap.md).
