@@ -1,5 +1,5 @@
-import type { CardId } from '@balgarshtina/protocol';
-import type { FinishedGame, GameHistoryStore } from '../rooms';
+import type { CardId, PlayerId } from '@balgarshtina/protocol';
+import type { FinishedGame, FinishedGameRound, GameHistoryStore } from '../rooms';
 import type { Database } from './client';
 import { gamePlayers, games, plays, rounds } from './schema';
 
@@ -16,6 +16,15 @@ function rowId<K>(ids: Map<K, number>, key: K): number {
   const id = ids.get(key);
   if (id === undefined) throw new Error(`${String(key)} has no saved row in this game`);
   return id;
+}
+
+function optionalRowId<K>(ids: Map<K, number>, key: K | undefined): number | null {
+  return key === undefined ? null : rowId(ids, key);
+}
+
+/** `rounds.winner_id` is the judge's pick, so it is set in judge mode only; a round's winners are its plays with `won`. */
+function judgedWinner(round: FinishedGameRound): PlayerId | undefined {
+  return round.mode === 'judge' ? round.winnerIds[0] : undefined;
 }
 
 /** Writes a finished game, its players, rounds and plays in one transaction. */
@@ -54,9 +63,10 @@ export class PostgresGameHistory implements GameHistoryStore {
           game.rounds.map((round) => ({
             gameId,
             number: round.number,
-            judgeId: rowId(playerIds, round.judgeId),
+            mode: round.mode,
+            judgeId: optionalRowId(playerIds, round.judgeId ?? undefined),
             promptCardId: databaseCardId(round.promptId),
-            winnerId: round.winnerId === null ? null : rowId(playerIds, round.winnerId),
+            winnerId: optionalRowId(playerIds, judgedWinner(round)),
           })),
         )
         .returning({ id: rounds.id, number: rounds.number });
@@ -68,6 +78,7 @@ export class PostgresGameHistory implements GameHistoryStore {
           gamePlayerId: rowId(playerIds, play.playerId),
           cardIds: play.cardIds.map(databaseCardId),
           won: play.won,
+          votes: play.votes,
         })),
       );
       if (playRows.length > 0) await tx.insert(plays).values(playRows);

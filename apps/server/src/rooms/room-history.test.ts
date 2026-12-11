@@ -132,8 +132,9 @@ describe('Room: game history', () => {
     const [round] = game.rounds;
     expect(round).toMatchObject({
       number: 1,
+      mode: 'judge',
       judgeId: seats[0]?.playerId,
-      winnerId: second.playerId,
+      winnerIds: [second.playerId],
     });
     expect(round?.promptId).toBe(viewOf(first).round?.prompt.id);
     expect(round?.plays.map((play) => [play.playerId, play.won]).sort()).toEqual(
@@ -144,6 +145,49 @@ describe('Room: game history', () => {
     );
     const secondPlay = round?.plays.find((play) => play.playerId === second.playerId);
     expect(secondPlay?.cardIds).toEqual(viewOf(second).round?.mySubmission?.map((c) => c.id));
+  });
+
+  it('saves a voted round with its mode, no judge, every winner and the votes', async () => {
+    const setup = await roomWith(3);
+    const { seats, history, room } = setup;
+    const [host, first, second] = seats as [Seat, Seat, Seat];
+    await send(host, { type: 'updateSettings', settings: { scoreLimit: 1, mode: 'vote' } });
+    setup.clock.now = 2_000_000;
+    await send(host, { type: 'startGame' });
+    for (const seat of seats) {
+      const view = viewOf(seat);
+      await send(seat, {
+        type: 'submit',
+        cardIds: view.hand.slice(0, view.round?.prompt.pick).map((c) => c.id),
+      });
+    }
+    expect(viewOf(host).phase).toBe('voting');
+    const submissionOf = (owner: Seat) => {
+      const mine = viewOf(owner)
+        .round?.mySubmission?.map((c) => c.id)
+        .join();
+      const found = viewOf(host).round?.submissions.find(
+        (s) => s.cards?.map((c) => c.id).join() === mine,
+      );
+      if (!found) throw new Error('Submission not found');
+      return found.id;
+    };
+    await send(host, { type: 'vote', submissionId: submissionOf(first) });
+    await send(first, { type: 'vote', submissionId: submissionOf(host) });
+    await send(second, { type: 'vote', submissionId: submissionOf(first) });
+    await room.flush();
+
+    const game = onlyGame(history.games);
+    expect(game.players.filter((p) => p.isWinner).map((p) => p.playerId)).toEqual([first.playerId]);
+    const [round] = game.rounds;
+    expect(round).toMatchObject({ mode: 'vote', judgeId: null, winnerIds: [first.playerId] });
+    expect(
+      Object.fromEntries(round?.plays.map((p) => [p.playerId, [p.votes, p.won]]) ?? []),
+    ).toEqual({
+      [host.playerId]: [1, false],
+      [first.playerId]: [2, true],
+      [second.playerId]: [0, false],
+    });
   });
 
   it('records skipped rounds and players who left, and saves a game ended by leaving', async () => {
@@ -162,9 +206,9 @@ describe('Room: game history', () => {
 
     const game = onlyGame(history.games);
     expect(game.endReason).toBe('notEnoughPlayers');
-    expect(game.rounds.map((r) => [r.number, r.winnerId, r.plays.length])).toEqual([
-      [1, null, 1],
-      [2, null, 0],
+    expect(game.rounds.map((r) => [r.number, r.winnerIds, r.plays.length])).toEqual([
+      [1, [], 1],
+      [2, [], 0],
     ]);
     expect(game.players.filter((p) => p.leftEarly).map((p) => p.playerId)).toEqual([
       third.playerId,
@@ -262,10 +306,10 @@ describe('Room: game history', () => {
       endedAt: 3_000_000,
       endReason: 'scoreLimit',
     });
-    expect(game.rounds.map((r) => [r.number, r.winnerId])).toEqual([
-      [1, first.playerId],
-      [2, second.playerId],
-      [3, first.playerId],
+    expect(game.rounds.map((r) => [r.number, r.winnerIds])).toEqual([
+      [1, [first.playerId]],
+      [2, [second.playerId]],
+      [3, [first.playerId]],
     ]);
   });
 });

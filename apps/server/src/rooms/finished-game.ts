@@ -40,13 +40,15 @@ export function finishedGame(
     players,
     rounds: log.rounds.map((round) => ({
       number: round.number,
+      mode: round.mode,
       judgeId: round.judgeId,
       promptId: round.promptId,
-      winnerId: round.winnerId,
+      winnerIds: [...round.winnerIds],
       plays: round.plays.map((play) => ({
         playerId: play.playerId,
         cardIds: [...play.cardIds],
-        won: play.playerId === round.winnerId,
+        won: round.winnerIds.includes(play.playerId),
+        votes: play.votes,
       })),
     })),
   };

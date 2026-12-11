@@ -10,13 +10,13 @@ type CardStatsBase = {
   active: boolean;
 };
 
-/** Counts per response card; only plays in rounds that had a winner count, since a skipped round could not be won. */
+/** Counts per response card; only plays in rounds that had a winner count (a play with `won`), since a skipped round could not be won. */
 export type ResponseCardCounts = CardStatsBase & {
   plays: number;
   wins: number;
 };
 
-/** Counts per prompt card: rounds it was dealt in, how many ended without a winner, plays in judged rounds. */
+/** Counts per prompt card: rounds it was dealt in, how many ended without a winner, plays in rounds with a winner. */
 export type PromptCardCounts = CardStatsBase & {
   pick: number;
   rounds: number;

@@ -44,9 +44,15 @@ beforeAll(async () => {
       number: 1,
       judgeId: 'a',
       promptId: deck.prompts[1] as string,
-      winnerId: 'b',
+      mode: 'judge',
+      winnerIds: ['b'],
       plays: [
-        { playerId: 'b', cardIds: [deck.responses[0], deck.responses[1]] as string[], won: true },
+        {
+          playerId: 'b',
+          cardIds: [deck.responses[0], deck.responses[1]] as string[],
+          won: true,
+          votes: null,
+        },
       ],
     },
   ]);

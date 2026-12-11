@@ -48,6 +48,7 @@ const PHASES: Record<string, string> = {
   lobby: 'Лоби',
   submitting: 'Играят карти',
   judging: 'Съдия избира',
+  voting: 'Гласуват',
   roundResult: 'Резултат',
   gameOver: 'Край',
 };

@@ -17,6 +17,11 @@ function packCondition(filter: CardStatsFilter): SQL {
   return filter.packId === null ? sql`true` : sql`c.pack_id = ${filter.packId}`;
 }
 
+/** A round's winners are its plays with `won`: `rounds.winner_id` is set in judge mode only. */
+function hasWinner(roundId: SQL): SQL {
+  return sql`EXISTS (SELECT 1 FROM plays w WHERE w.round_id = ${roundId} AND w.won)`;
+}
+
 /** Card statistics straight from the history tables; every card of the type is listed, played or not. */
 export class PostgresCardStats implements CardStatsSource {
   constructor(private readonly db: Database) {}
@@ -31,15 +36,15 @@ export class PostgresCardStats implements CardStatsSource {
 
   async responseCounts(filter: CardStatsFilter): Promise<ResponseCardCounts[]> {
     const result = await this.db.execute<ResponseCardCounts>(sql`
-      WITH judged_plays AS (
+      WITH decided_plays AS (
         SELECT p.card_ids, p.won
         FROM plays p
         JOIN rounds r ON r.id = p.round_id
         JOIN games g ON g.id = r.game_id
-        WHERE r.winner_id IS NOT NULL AND ${localeCondition(filter)}
+        WHERE ${localeCondition(filter)} AND ${hasWinner(sql`r.id`)}
       ), card_plays AS (
-        SELECT played.card_id, count(*)::int AS plays, count(*) FILTER (WHERE jp.won)::int AS wins
-        FROM judged_plays jp, unnest(jp.card_ids) AS played(card_id)
+        SELECT played.card_id, count(*)::int AS plays, count(*) FILTER (WHERE dp.won)::int AS wins
+        FROM decided_plays dp, unnest(dp.card_ids) AS played(card_id)
         GROUP BY played.card_id
       )
       SELECT c.id AS "cardId", c.pack_id AS "packId", pk.name AS "packName", c.text, c.active,
@@ -56,15 +61,15 @@ export class PostgresCardStats implements CardStatsSource {
   async promptCounts(filter: CardStatsFilter): Promise<PromptCardCounts[]> {
     const result = await this.db.execute<PromptCardCounts>(sql`
       WITH dealt AS (
-        SELECT r.prompt_card_id, r.winner_id,
+        SELECT r.prompt_card_id, ${hasWinner(sql`r.id`)} AS decided,
           (SELECT count(*) FROM plays p WHERE p.round_id = r.id)::int AS submissions
         FROM rounds r
         JOIN games g ON g.id = r.game_id
         WHERE ${localeCondition(filter)}
       ), per_prompt AS (
         SELECT prompt_card_id AS card_id, count(*)::int AS rounds,
-          count(*) FILTER (WHERE winner_id IS NULL)::int AS skipped,
-          coalesce(sum(submissions) FILTER (WHERE winner_id IS NOT NULL), 0)::int AS submissions
+          count(*) FILTER (WHERE NOT decided)::int AS skipped,
+          coalesce(sum(submissions) FILTER (WHERE decided), 0)::int AS submissions
         FROM dealt
         GROUP BY prompt_card_id
       )

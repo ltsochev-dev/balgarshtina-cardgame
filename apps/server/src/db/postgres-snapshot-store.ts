@@ -1,5 +1,10 @@
-import { emptyGameLog, type GameState } from '@balgarshtina/game-core';
-import type { RoomCode } from '@balgarshtina/protocol';
+import {
+  emptyGameLog,
+  type GameState,
+  type PlayRecord,
+  type RoundRecord,
+} from '@balgarshtina/game-core';
+import type { PlayerId, RoomCode, RoundWinner } from '@balgarshtina/protocol';
 import { REACTION_KINDS, type ReactionCounts } from '@balgarshtina/protocol';
 import { eq, sql } from 'drizzle-orm';
 import type { RoomSnapshot, SnapshotStore } from '../rooms';
@@ -29,7 +34,7 @@ export class PostgresSnapshotStore implements SnapshotStore {
     return rows.map((row) => ({
       code: row.code,
       version: row.version,
-      game: withSwapsAndReactions(withRetiredResponses(withGameLog(row.state.game))),
+      game: withVoteMode(withSwapsAndReactions(withRetiredResponses(withGameLog(row.state.game)))),
       tokenHashes: row.state.tokenHashes,
     }));
   }
@@ -62,4 +67,34 @@ function withSwapsAndReactions(game: GameState): GameState {
     plays: record.plays.map((play) => ({ ...play, reactions: play.reactions ?? NO_REACTIONS })),
   }));
   return { ...game, round, log: { ...game.log, rounds } };
+}
+
+type StoredRound = NonNullable<GameState['round']> & { winner?: RoundWinner | null };
+type StoredRecord = RoundRecord & { winnerId?: PlayerId | null };
+
+/** Snapshots written before vote mode are judge games with a single `winner` in the round and `winnerId` in the log. */
+function withVoteMode(game: GameState): GameState {
+  const storedRound: StoredRound | null = game.round;
+  const round = storedRound && {
+    ...storedRound,
+    winners: storedRound.winners ?? (storedRound.winner ? [storedRound.winner] : []),
+    voterIds: storedRound.voterIds ?? [],
+    votes: storedRound.votes ?? {},
+  };
+  if (round) delete round.winner;
+  const rounds = game.log.rounds.map((stored: StoredRecord) => {
+    const { winnerId, ...record } = stored;
+    return {
+      ...record,
+      mode: record.mode ?? 'judge',
+      winnerIds: record.winnerIds ?? (winnerId ? [winnerId] : []),
+      plays: record.plays.map((play: PlayRecord) => ({ ...play, votes: play.votes ?? null })),
+    };
+  });
+  return {
+    ...game,
+    settings: { ...game.settings, mode: game.settings.mode ?? 'judge' },
+    round,
+    log: { ...game.log, rounds },
+  };
 }

@@ -2,6 +2,7 @@ import type { GameState } from '@balgarshtina/game-core';
 import type {
   CardId,
   CardPool,
+  GameMode,
   GameOverReason,
   Locale,
   PlayerId,
@@ -35,17 +36,21 @@ export interface FinishedGamePlayer {
   leftEarly: boolean;
 }
 
+/** `votes` is null in judge mode. */
 export interface FinishedGamePlay {
   playerId: PlayerId;
   cardIds: CardId[];
   won: boolean;
+  votes: number | null;
 }
 
+/** `judgeId` is null in vote mode; `winnerIds` is empty for a skipped round, and holds every tied winner of a vote. */
 export interface FinishedGameRound {
   number: number;
-  judgeId: PlayerId;
+  mode: GameMode;
+  judgeId: PlayerId | null;
   promptId: CardId;
-  winnerId: PlayerId | null;
+  winnerIds: PlayerId[];
   plays: FinishedGamePlay[];
 }
 

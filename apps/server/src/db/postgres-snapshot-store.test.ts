@@ -103,6 +103,63 @@ describe('PostgresSnapshotStore', () => {
     }
   });
 
+  it('loads a snapshot from before vote mode as a judge game with winners lists', async () => {
+    const snapshot = await newSnapshot();
+    try {
+      const { mode: _, ...oldSettings } = snapshot.game.settings;
+      const round = {
+        number: 1,
+        judgeId: 'p0',
+        promptId: 'q1',
+        expectedPlayerIds: [],
+        submissions: [],
+        winner: { playerId: 'p1', submissionId: 's0' },
+        swappedPlayerIds: [],
+        reactions: {},
+      };
+      const records = [
+        {
+          number: 1,
+          judgeId: 'p0',
+          promptId: 'q1',
+          plays: [{ playerId: 'p1', cardIds: ['r1'], reactions: {} }],
+          winnerId: 'p1',
+          swaps: [],
+        },
+        { number: 2, judgeId: 'p1', promptId: 'q2', plays: [], winnerId: null, swaps: [] },
+      ];
+      const oldGame = {
+        ...snapshot.game,
+        settings: oldSettings,
+        round,
+        log: { ...snapshot.game.log, rounds: records },
+      } as unknown as RoomSnapshot['game'];
+      await database.db.insert(roomSnapshots).values({
+        code: snapshot.code,
+        version: snapshot.version,
+        state: { game: oldGame, tokenHashes: snapshot.tokenHashes },
+      });
+
+      const game = (await store.loadAll()).find((s) => s.code === snapshot.code)?.game;
+      expect(game?.settings.mode).toBe('judge');
+      expect(game?.round).toMatchObject({
+        winners: [{ playerId: 'p1', submissionId: 's0' }],
+        voterIds: [],
+        votes: {},
+      });
+      expect(game?.round).not.toHaveProperty('winner');
+      expect(game?.log.rounds[0]).toMatchObject({
+        mode: 'judge',
+        winnerIds: ['p1'],
+        plays: [{ playerId: 'p1', votes: null }],
+      });
+      expect(game?.log.rounds[0]).not.toHaveProperty('winnerId');
+      expect(game?.log.rounds[1]).toMatchObject({ winnerIds: [] });
+    } finally {
+      await store.remove(snapshot.code);
+    }
+  });
+
   it('overwrites the row on the next save', async () => {
     const snapshot = await newSnapshot();
     try {

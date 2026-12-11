@@ -1,4 +1,4 @@
-import { countBlanks, normalizeCardText } from '@balgarshtina/protocol';
+import { countBlanks, type GameMode, normalizeCardText } from '@balgarshtina/protocol';
 import {
   type ActionContext,
   type ActionRequest,
@@ -12,11 +12,20 @@ import {
 } from 'adminjs';
 import { asc, count, eq } from 'drizzle-orm';
 import type { Database } from '../db/client';
-import { cardRequestStatuses, cards, cardTypes, gameEndReasons, packs } from '../db/schema';
+import {
+  cardRequestStatuses,
+  cards,
+  cardTypes,
+  gameEndReasons,
+  gameModes,
+  packs,
+} from '../db/schema';
 import { type CardFieldErrors, prepareCardFields } from './card-fields';
 import { approveCardRequest, type ReviewError, rejectCardRequest } from './card-request-review';
 import { Components } from './component-loader';
 import { hashPassword, MIN_ADMIN_PASSWORD_LENGTH } from './password';
+
+const GAME_MODE_LABELS: Record<GameMode, string> = { judge: 'Със съдия', vote: 'Всички гласуват' };
 
 /** The tables `@adminjs/sql` read from the database; each one is an AdminJS resource. */
 export interface AdminTables {
@@ -353,9 +362,22 @@ function historyResources(tables: AdminTables): ResourceWithOptions[] {
       options: {
         navigation: history,
         sort: { sortBy: 'id', direction: 'desc' },
-        listProperties: ['id', 'game_id', 'number', 'judge_id', 'prompt_card_id', 'winner_id'],
-        filterProperties: ['game_id', 'prompt_card_id', 'judge_id', 'winner_id'],
-        properties: { prompt_card_id: { reference: 'cards' } },
+        listProperties: [
+          'id',
+          'game_id',
+          'number',
+          'mode',
+          'judge_id',
+          'prompt_card_id',
+          'winner_id',
+        ],
+        filterProperties: ['game_id', 'mode', 'prompt_card_id', 'judge_id', 'winner_id'],
+        properties: {
+          prompt_card_id: { reference: 'cards' },
+          mode: {
+            availableValues: gameModes.map((value) => ({ value, label: GAME_MODE_LABELS[value] })),
+          },
+        },
         actions: READ_ONLY,
       },
     },
@@ -364,7 +386,7 @@ function historyResources(tables: AdminTables): ResourceWithOptions[] {
       options: {
         navigation: history,
         sort: { sortBy: 'id', direction: 'desc' },
-        listProperties: ['id', 'round_id', 'game_player_id', 'card_ids', 'won'],
+        listProperties: ['id', 'round_id', 'game_player_id', 'card_ids', 'won', 'votes'],
         filterProperties: ['round_id', 'game_player_id', 'won'],
         properties: { card_ids: { reference: 'cards', isArray: true } },
         actions: READ_ONLY,

@@ -50,18 +50,27 @@ describe('PostgresGameHistory', () => {
         number: 1,
         judgeId: 'a',
         promptId: card(prompts, 0),
-        winnerId: 'b',
+        mode: 'judge',
+        winnerIds: ['b'],
         plays: [
-          { playerId: 'b', cardIds: [card(responses, 0)], won: true },
-          { playerId: 'c', cardIds: [card(responses, 1)], won: false },
+          { playerId: 'b', cardIds: [card(responses, 0)], won: true, votes: null },
+          { playerId: 'c', cardIds: [card(responses, 1)], won: false, votes: null },
         ],
       },
       {
         number: 2,
         judgeId: 'b',
         promptId: card(prompts, 1),
-        winnerId: null,
-        plays: [{ playerId: 'a', cardIds: [card(responses, 3), card(responses, 2)], won: false }],
+        mode: 'judge',
+        winnerIds: [],
+        plays: [
+          {
+            playerId: 'a',
+            cardIds: [card(responses, 3), card(responses, 2)],
+            won: false,
+            votes: null,
+          },
+        ],
       },
     ]);
     await history.saveGame(game);
@@ -95,9 +104,11 @@ describe('PostgresGameHistory', () => {
       .from(rounds)
       .where(eq(rounds.gameId, gameId))
       .orderBy(asc(rounds.number));
-    expect(savedRounds.map((r) => [r.number, r.judgeId, r.promptCardId, r.winnerId])).toEqual([
-      [1, rowOf.get('a'), Number(prompts[0]), rowOf.get('b')],
-      [2, rowOf.get('b'), Number(prompts[1]), null],
+    expect(
+      savedRounds.map((r) => [r.number, r.mode, r.judgeId, r.promptCardId, r.winnerId]),
+    ).toEqual([
+      [1, 'judge', rowOf.get('a'), Number(prompts[0]), rowOf.get('b')],
+      [2, 'judge', rowOf.get('b'), Number(prompts[1]), null],
     ]);
 
     const savedPlays = await db
@@ -110,10 +121,45 @@ describe('PostgresGameHistory', () => {
         ),
       )
       .orderBy(asc(plays.id));
-    expect(savedPlays.map((p) => [p.gamePlayerId, p.cardIds, p.won])).toEqual([
-      [rowOf.get('b'), [Number(responses[0])], true],
-      [rowOf.get('c'), [Number(responses[1])], false],
-      [rowOf.get('a'), [Number(responses[3]), Number(responses[2])], false],
+    expect(savedPlays.map((p) => [p.gamePlayerId, p.cardIds, p.won, p.votes])).toEqual([
+      [rowOf.get('b'), [Number(responses[0])], true, null],
+      [rowOf.get('c'), [Number(responses[1])], false, null],
+      [rowOf.get('a'), [Number(responses[3]), Number(responses[2])], false, null],
+    ]);
+  });
+
+  it('saves a voted round without a judge: winners are the plays with won, winner_id stays empty', async () => {
+    const { prompts, responses } = deck;
+    const game = testGame([
+      {
+        number: 1,
+        judgeId: null,
+        promptId: card(prompts, 0),
+        mode: 'vote',
+        winnerIds: ['a', 'b'],
+        plays: [
+          { playerId: 'a', cardIds: [card(responses, 0)], won: true, votes: 1 },
+          { playerId: 'b', cardIds: [card(responses, 1)], won: true, votes: 1 },
+          { playerId: 'c', cardIds: [card(responses, 2)], won: false, votes: 0 },
+        ],
+      },
+    ]);
+    await history.saveGame(game);
+    const [gameId] = await savedGameIds(db, game.roomCode);
+    if (gameId === undefined) throw new Error('The game was not saved');
+    gameIds.push(gameId);
+
+    const [round] = await db.select().from(rounds).where(eq(rounds.gameId, gameId));
+    expect(round).toMatchObject({ mode: 'vote', judgeId: null, winnerId: null });
+    const savedPlays = await db
+      .select()
+      .from(plays)
+      .where(eq(plays.roundId, round?.id ?? -1))
+      .orderBy(asc(plays.id));
+    expect(savedPlays.map((p) => [p.won, p.votes])).toEqual([
+      [true, 1],
+      [true, 1],
+      [false, 0],
     ]);
   });
 
@@ -126,7 +172,9 @@ describe('PostgresGameHistory', () => {
   });
 
   it('writes nothing when a part of the game cannot be saved', async () => {
-    const game = testGame([{ number: 1, judgeId: 'a', promptId: 'p1', winnerId: null, plays: [] }]);
+    const game = testGame([
+      { number: 1, judgeId: 'a', promptId: 'p1', mode: 'judge', winnerIds: [], plays: [] },
+    ]);
     await expect(history.saveGame(game)).rejects.toThrow();
     expect(await savedGameIds(db, game.roomCode)).toEqual([]);
   });

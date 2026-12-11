@@ -1,5 +1,5 @@
 import type { GameState } from '@balgarshtina/game-core';
-import type { GameOverReason, PlayerId, Settings } from '@balgarshtina/protocol';
+import type { GameMode, GameOverReason, PlayerId, Settings } from '@balgarshtina/protocol';
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -140,6 +140,8 @@ export const gameEndReasons = [
   'notEnoughPlayers',
 ] as const satisfies readonly GameOverReason[];
 
+export const gameModes = ['judge', 'vote'] as const satisfies readonly GameMode[];
+
 export const games = pgTable(
   'games',
   {
@@ -178,9 +180,8 @@ export const rounds = pgTable(
       .notNull()
       .references(() => games.id, { onDelete: 'cascade' }),
     number: integer('number').notNull(),
-    judgeId: integer('judge_id')
-      .notNull()
-      .references(() => gamePlayers.id, { onDelete: 'cascade' }),
+    mode: text('mode', { enum: gameModes }).notNull().default('judge'),
+    judgeId: integer('judge_id').references(() => gamePlayers.id, { onDelete: 'cascade' }),
     promptCardId: integer('prompt_card_id').notNull(),
     winnerId: integer('winner_id').references(() => gamePlayers.id, { onDelete: 'cascade' }),
   },
@@ -202,6 +203,7 @@ export const plays = pgTable(
       .references(() => gamePlayers.id, { onDelete: 'cascade' }),
     cardIds: integer('card_ids').array().notNull(),
     won: boolean('won').notNull().default(false),
+    votes: integer('votes'),
   },
   (table) => [
     index('plays_round_id_idx').on(table.roundId),
