@@ -7,6 +7,7 @@ import {
 import { Minus, Plus } from 'lucide-react';
 import { FirstJudgePicker } from '@/components/FirstJudgePicker';
 import { InvitePanel } from '@/components/Invite';
+import { ModePicker, modeTitle } from '@/components/ModePicker';
 import { NsfwToggle, PackPicker } from '@/components/PackPicker';
 import { PlayersList } from '@/components/PlayersList';
 import { RoomHeader } from '@/components/RoomHeader';
@@ -82,24 +83,32 @@ function SelectedPacks({ packs, packIds }: { packs: PackSummary[]; packIds: stri
 
 function SettingsPanel({ view, amHost }: { view: PlayerView; amHost: boolean }) {
   const packsState = usePacks(view.settings.locale);
-  const { nsfw, scoreLimit, firstJudge } = view.settings;
+  const { nsfw, scoreLimit, firstJudge, mode } = view.settings;
 
   return (
     <section className="flex flex-col gap-3">
       <h2 className="m-0 text-xs font-bold tracking-widest text-muted">НАСТРОЙКИ</h2>
-      <ScoreLimit value={scoreLimit} editable={amHost} />
       {amHost ? (
-        <FirstJudgePicker
-          value={firstJudge}
-          options={firstJudgeOptions(view.players)}
-          onChange={(next) => updateSettings({ firstJudge: next })}
-        />
+        <ModePicker value={mode} onChange={(next) => updateSettings({ mode: next })} />
       ) : (
         <div className="rounded-2xl border border-border px-4 py-3 text-sm text-muted">
-          Първи съдия:{' '}
-          <strong className="text-foreground">{firstJudgeLabel(firstJudge, view.players)}</strong>
+          Режим: <strong className="text-foreground">{modeTitle(mode)}</strong>
         </div>
       )}
+      <ScoreLimit value={scoreLimit} editable={amHost} />
+      {mode === 'judge' &&
+        (amHost ? (
+          <FirstJudgePicker
+            value={firstJudge}
+            options={firstJudgeOptions(view.players)}
+            onChange={(next) => updateSettings({ firstJudge: next })}
+          />
+        ) : (
+          <div className="rounded-2xl border border-border px-4 py-3 text-sm text-muted">
+            Първи съдия:{' '}
+            <strong className="text-foreground">{firstJudgeLabel(firstJudge, view.players)}</strong>
+          </div>
+        ))}
       {amHost ? (
         <NsfwToggle
           checked={nsfw}

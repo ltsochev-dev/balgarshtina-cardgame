@@ -17,6 +17,7 @@ function submitting(self: Partial<PlayerSummary> = {}, extra: Partial<PlayerView
         isJudge: false,
         inRound: true,
         hasSubmitted: false,
+        hasVoted: false,
         swappedThisRound: false,
         handCount: 1,
         ...self,
@@ -30,7 +31,9 @@ function submitting(self: Partial<PlayerSummary> = {}, extra: Partial<PlayerView
       submittedCount: 0,
       submissions: [],
       mySubmission: null,
-      winner: null,
+      winners: [],
+      voterIds: [],
+      myVote: null,
     },
     gameOver: null,
   };

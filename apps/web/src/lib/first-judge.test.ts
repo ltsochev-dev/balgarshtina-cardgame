@@ -16,6 +16,7 @@ const player = (id: string, nickname: string, isHost = false): PlayerSummary => 
   isJudge: false,
   inRound: false,
   hasSubmitted: false,
+  hasVoted: false,
   swappedThisRound: false,
   handCount: 0,
 });

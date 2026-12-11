@@ -39,7 +39,8 @@ export function RoomHeader({
 }) {
   const [playersOpen, setPlayersOpen] = useState(false);
   const amHost = me(view)?.isHost ?? false;
-  const canSkipRound = amHost && (view.phase === 'submitting' || view.phase === 'judging');
+  const canSkipRound =
+    amHost && (view.phase === 'submitting' || view.phase === 'judging' || view.phase === 'voting');
   const inGame = view.phase !== 'lobby';
 
   return (

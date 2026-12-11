@@ -11,6 +11,7 @@ const player = (id: string, score: number): PlayerSummary => ({
   isJudge: false,
   inRound: false,
   hasSubmitted: false,
+  hasVoted: false,
   swappedThisRound: false,
   handCount: 0,
 });

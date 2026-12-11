@@ -1,6 +1,14 @@
 import type { PlayerSummary, PlayerView } from '@balgarshtina/protocol';
 import { describe, expect, it } from 'vitest';
-import { avatarColor, initialOf, MY_AVATAR_COLOR, playerStatus, waitingLabel } from './players';
+import {
+  avatarColor,
+  canSkipPlayer,
+  initialOf,
+  isDoneThisPhase,
+  MY_AVATAR_COLOR,
+  playerStatus,
+  waitingLabel,
+} from './players';
 
 const player = (
   id: string,
@@ -15,6 +23,7 @@ const player = (
   isJudge: false,
   inRound: true,
   hasSubmitted: false,
+  hasVoted: false,
   swappedThisRound: false,
   handCount: 6,
   ...extra,
@@ -33,6 +42,7 @@ function submittingView(players: PlayerSummary[], playerId = 'me'): PlayerView {
       maxPlayers: 10,
       pickTwoDrawsOne: true,
       firstJudge: { kind: 'host' },
+      mode: 'judge',
     },
     players,
     hand: [],
@@ -59,6 +69,40 @@ describe('players', () => {
     expect(playerStatus(view, player('x', 'X', { hasSubmitted: true })).label).toBe('Изигра');
     expect(playerStatus(view, player('x', 'X', { online: false })).label).toBe('Офлайн');
     expect(playerStatus(view, player('x', 'X', { inRound: false })).label).toContain('следващия');
+  });
+
+  it('waits for the voters who have not voted, and lets the host skip only them', () => {
+    const players = [
+      player('me', 'Мария'),
+      player('a', 'Гошо', { hasVoted: true }),
+      player('b', 'Петя'),
+      player('late', 'Деси', { inRound: false }),
+    ];
+    const base = submittingView(players);
+    const view: PlayerView = {
+      ...base,
+      phase: 'voting',
+      round: {
+        number: 1,
+        judgeId: null,
+        prompt: { id: 'q1', text: 'Лятото: ___.', pick: 1, draw: 0 },
+        submittedCount: 3,
+        submissions: [],
+        mySubmission: null,
+        winners: [],
+        voterIds: ['me', 'a', 'b'],
+        myVote: null,
+      },
+    };
+    expect(waitingLabel(view)).toBe('Чакаме: теб, Петя');
+    expect(players.map((p) => canSkipPlayer(view, p))).toEqual([true, false, true, false]);
+    expect(players.map((p) => isDoneThisPhase(view, p))).toEqual([false, true, false, false]);
+    expect(players.map((p) => playerStatus(view, p).label)).toEqual([
+      'Избираш карта',
+      'Гласува',
+      'Мисли…',
+      'Гледа',
+    ]);
   });
 
   it('gives avatars a stable colour, yellow for you', () => {

@@ -25,7 +25,7 @@ export interface PlayerStatus {
 export function playerStatus(view: PlayerView, player: PlayerSummary): PlayerStatus {
   if (!player.online) return { label: 'Офлайн', tone: 'muted' };
   const isMe = player.id === view.playerId;
-  const winnerId = view.round?.winner?.playerId;
+  const winnerIds = view.round?.winners.map((winner) => winner.playerId) ?? [];
   switch (view.phase) {
     case 'lobby':
       return { label: player.isHost ? 'Домакин' : 'Готов', tone: 'muted' };
@@ -41,8 +41,14 @@ export function playerStatus(view: PlayerView, player: PlayerSummary): PlayerSta
       return player.hasSubmitted
         ? { label: 'Изигра', tone: 'success' }
         : { label: 'Гледа', tone: 'muted' };
+    case 'voting':
+      if (!view.round?.voterIds.includes(player.id)) return { label: 'Гледа', tone: 'muted' };
+      if (player.hasVoted) return { label: 'Гласува', tone: 'success' };
+      return isMe
+        ? { label: 'Избираш карта', tone: 'default' }
+        : { label: 'Мисли…', tone: 'muted' };
     case 'roundResult':
-      if (player.id === winnerId) return { label: 'Печели рунда', tone: 'accent' };
+      if (winnerIds.includes(player.id)) return { label: 'Печели рунда', tone: 'accent' };
       return { label: player.isJudge ? 'Съдия' : 'Гледа', tone: 'muted' };
     case 'gameOver':
       return view.gameOver?.winnerIds.includes(player.id)
@@ -51,10 +57,24 @@ export function playerStatus(view: PlayerView, player: PlayerSummary): PlayerSta
   }
 }
 
-/** The players still expected to answer this round. */
+/** The players still expected to answer this round, or to vote in vote mode. */
 export function waitingFor(view: PlayerView): PlayerSummary[] {
+  if (view.phase === 'voting') {
+    const voters = new Set(view.round?.voterIds);
+    return view.players.filter((player) => voters.has(player.id) && !player.hasVoted);
+  }
   if (view.phase !== 'submitting') return [];
   return view.players.filter((player) => player.inRound && !player.hasSubmitted);
+}
+
+/** The host can skip whoever the round is waiting for. */
+export function canSkipPlayer(view: PlayerView, player: PlayerSummary): boolean {
+  return waitingFor(view).some((waiting) => waiting.id === player.id);
+}
+
+/** The check mark on an avatar: played in most phases, voted while voting. */
+export function isDoneThisPhase(view: PlayerView, player: PlayerSummary): boolean {
+  return view.phase === 'voting' ? player.hasVoted : player.hasSubmitted;
 }
 
 export function waitingLabel(view: PlayerView): string {
@@ -65,7 +85,7 @@ export function waitingLabel(view: PlayerView): string {
   return names.length === 0 ? '' : `Чакаме: ${names.join(', ')}`;
 }
 
-export function findPlayer(view: PlayerView, playerId: PlayerId): PlayerSummary | undefined {
+export function findPlayer(view: PlayerView, playerId: PlayerId | null): PlayerSummary | undefined {
   return view.players.find((player) => player.id === playerId);
 }
 

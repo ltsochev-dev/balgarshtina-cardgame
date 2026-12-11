@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { sendAction } from '@/game/store';
-import { me, playerStatus, type StatusTone } from '@/lib/players';
+import { canSkipPlayer, me, playerStatus, type StatusTone } from '@/lib/players';
 import { cn } from '@/lib/utils';
 
 const TONE_CLASS: Record<StatusTone, string> = {
@@ -26,13 +26,9 @@ const DOT_CLASS: Record<StatusTone, string> = {
   muted: 'bg-muted',
 };
 
-function canSkip(view: PlayerView, player: PlayerSummary): boolean {
-  return view.phase === 'submitting' && player.inRound && !player.hasSubmitted && !player.isJudge;
-}
-
 function HostActions({ view, player }: { view: PlayerView; player: PlayerSummary }) {
   const isSelf = player.id === view.playerId;
-  const skippable = canSkip(view, player);
+  const skippable = canSkipPlayer(view, player);
   if (isSelf && !skippable) return null;
   return (
     <DropdownMenu>

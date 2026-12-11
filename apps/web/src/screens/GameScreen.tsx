@@ -5,11 +5,13 @@ import { Avatar } from '@/components/Avatar';
 import { PlayersList } from '@/components/PlayersList';
 import { RoomHeader } from '@/components/RoomHeader';
 import { plural } from '@/lib/messages';
+import { isDoneThisPhase } from '@/lib/players';
 import { cn } from '@/lib/utils';
 import { GameOverModal } from './game/GameOverModal';
 import { GameOverView, useResultsModal } from './game/GameOverView';
 import { JudgingView } from './game/JudgingView';
 import { SubmittingView } from './game/SubmittingView';
+import { VotingView } from './game/VotingView';
 
 function AvatarStrip({ view }: { view: PlayerView }) {
   return (
@@ -28,10 +30,10 @@ function AvatarStrip({ view }: { view: PlayerView }) {
               <span className="absolute -right-1.5 -bottom-1 flex h-5 min-w-5 items-center justify-center rounded-full border-[1.5px] border-edge bg-background px-1 text-[11px] font-bold">
                 {player.score}
               </span>
-              {player.hasSubmitted && (
+              {isDoneThisPhase(view, player) && (
                 <span
                   role="img"
-                  aria-label="изигра"
+                  aria-label={view.phase === 'voting' ? 'гласува' : 'изигра'}
                   className="absolute -top-1 -right-1.5 flex size-4.5 items-center justify-center rounded-full bg-success"
                 >
                   <Check className="size-3 text-background" strokeWidth={3.5} />
@@ -53,10 +55,14 @@ function AvatarStrip({ view }: { view: PlayerView }) {
   );
 }
 
+function showsTable(view: PlayerView): boolean {
+  if (view.phase === 'gameOver') return (view.round?.winners.length ?? 0) > 0;
+  return view.phase === 'judging' || view.phase === 'voting' || view.phase === 'roundResult';
+}
+
 function sceneKey(view: PlayerView): string {
   const round = view.round?.number ?? 0;
-  if (view.phase === 'judging' || view.phase === 'roundResult') return `judging-${round}`;
-  if (view.phase === 'gameOver' && view.round?.winner) return `judging-${round}`;
+  if (showsTable(view)) return `table-${round}`;
   return `${view.phase}-${round}`;
 }
 
@@ -64,10 +70,8 @@ export function GameScreen({ code, view }: { code: string; view: PlayerView }) {
   const round = view.round;
   const results = useResultsModal(view);
   const showResults = () => results.setOpen(true);
-  const tableShowsLastRound =
-    view.phase === 'judging' ||
-    view.phase === 'roundResult' ||
-    (view.phase === 'gameOver' && round?.winner);
+  const tableShowsLastRound = showsTable(view);
+  const RoundTable = view.settings.mode === 'vote' ? VotingView : JudgingView;
   const info = round ? (
     <>
       Рунд <strong className="text-foreground">{round.number}</strong>
@@ -103,14 +107,14 @@ export function GameScreen({ code, view }: { code: string; view: PlayerView }) {
                 <SubmittingView key={round.number} view={view} round={round} />
               )}
               {tableShowsLastRound && round && (
-                <JudgingView
+                <RoundTable
                   key={round.number}
                   view={view}
                   round={round}
                   onShowResults={showResults}
                 />
               )}
-              {view.phase === 'gameOver' && !round?.winner && (
+              {view.phase === 'gameOver' && !tableShowsLastRound && (
                 <GameOverView view={view} onShowResults={showResults} />
               )}
             </motion.div>

@@ -1,6 +1,7 @@
-import type { FirstJudge, PackSummary } from '@balgarshtina/protocol';
+import type { FirstJudge, GameMode, PackSummary } from '@balgarshtina/protocol';
 import { type FormEvent, useState } from 'react';
 import { FirstJudgePicker } from '@/components/FirstJudgePicker';
+import { ModePicker } from '@/components/ModePicker';
 import { checkNickname, NicknameField } from '@/components/NicknameField';
 import { NsfwToggle, PackPicker } from '@/components/PackPicker';
 import { CenteredScreen, Spinner } from '@/components/Screen';
@@ -19,6 +20,7 @@ function CreateForm({ packs }: { packs: PackSummary[] }) {
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [packIds, setPackIds] = useState(() => defaultPackIds(packs));
   const [nsfw, setNsfw] = useState(false);
+  const [mode, setMode] = useState<GameMode>('judge');
   const [firstJudge, setFirstJudge] = useState<FirstJudge>({ kind: 'host' });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -41,7 +43,7 @@ function CreateForm({ packs }: { packs: PackSummary[] }) {
       localStore.saveSession(room.code, {
         playerId: room.playerId,
         playerToken: room.playerToken,
-        pendingSettings: { packIds: chosenPackIds, nsfw, firstJudge },
+        pendingSettings: { packIds: chosenPackIds, nsfw, firstJudge, mode },
       });
       navigate(roomPath(room.code), { replace: true });
     } catch (error) {
@@ -62,14 +64,18 @@ function CreateForm({ packs }: { packs: PackSummary[] }) {
         }}
       />
 
-      <FirstJudgePicker
-        value={firstJudge}
-        options={[
-          { value: 'host', label: 'Аз' },
-          { value: 'random', label: 'Случаен играч' },
-        ]}
-        onChange={setFirstJudge}
-      />
+      <ModePicker value={mode} onChange={setMode} />
+
+      {mode === 'judge' && (
+        <FirstJudgePicker
+          value={firstJudge}
+          options={[
+            { value: 'host', label: 'Аз' },
+            { value: 'random', label: 'Случаен играч' },
+          ]}
+          onChange={setFirstJudge}
+        />
+      )}
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">

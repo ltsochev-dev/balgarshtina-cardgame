@@ -28,7 +28,7 @@ export function useResultsModal(view: PlayerView): ResultsModal {
   const [open, setOpen] = useState(over);
   const celebrated = useRef(false);
   const iWon = view.gameOver?.winnerIds.includes(view.playerId) ?? false;
-  const pickedLastRound = view.round !== null && view.round.winner !== null;
+  const pickedLastRound = (view.round?.winners.length ?? 0) > 0;
 
   useEffect(() => {
     if (!over) {
