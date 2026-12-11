@@ -72,7 +72,7 @@ describe('roomInfoResponseSchema', () => {
 
   it('narrows on exists', () => {
     expectTypeOf<Extract<RoomInfoResponse, { exists: true }>['phase']>().toEqualTypeOf<
-      'lobby' | 'submitting' | 'judging' | 'roundResult' | 'gameOver'
+      'lobby' | 'submitting' | 'judging' | 'voting' | 'roundResult' | 'gameOver'
     >();
   });
 });

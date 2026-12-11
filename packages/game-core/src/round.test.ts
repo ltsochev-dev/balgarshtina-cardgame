@@ -5,6 +5,7 @@ import {
   currentRound,
   expectCardsConserved,
   handOf,
+  judgeOf,
   makePool,
   ok,
   prompt,
@@ -138,7 +139,7 @@ describe('judging', () => {
     const { state, events } = ok(revealed, { type: 'pick', submissionId: submission.id }, 'p0');
     expect(state.phase).toBe('roundResult');
     expect(state.players.map((p) => p.score)).toEqual([0, 0, 1]);
-    expect(currentRound(state).winner).toEqual({ playerId: 'p2', submissionId: submission.id });
+    expect(currentRound(state).winners).toEqual([{ playerId: 'p2', submissionId: submission.id }]);
     expect(events).toEqual([
       {
         type: 'roundWon',
@@ -171,7 +172,7 @@ describe('nextRound', () => {
     let state = started(3, { settings: { scoreLimit: 50 } });
     const judges: string[] = [];
     for (let i = 0; i < 6; i++) {
-      judges.push(currentRound(state).judgeId);
+      judges.push(judgeOf(state));
       state = ok(winRound(state), { type: 'nextRound' }, 'p0').state;
     }
     expect(judges).toEqual(['p0', 'p1', 'p2', 'p0', 'p1', 'p2']);
@@ -252,7 +253,7 @@ describe('game over', () => {
     expect(over.phase).toBe('gameOver');
     expect(over.gameOver).toEqual({ reason: 'scoreLimit', winnerIds: ['p1'] });
     expect(events.at(-1)).toEqual({ type: 'gameOver', reason: 'scoreLimit', winnerIds: ['p1'] });
-    expect(currentRound(over).winner?.playerId).toBe('p1');
+    expect(currentRound(over).winners.map((w) => w.playerId)).toEqual(['p1']);
   });
 
   it('ends when the prompt deck runs out, with ties allowed', () => {

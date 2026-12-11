@@ -8,6 +8,7 @@ import {
   expectCardsConserved,
   expectViewIsSafe,
   handOf,
+  judgeOf,
   lobby,
   makePool,
   ok,
@@ -100,7 +101,7 @@ describe('refreshCards', () => {
 
     state = submitFor(state, player);
     state = winRound(state);
-    state = ok(state, { type: 'nextRound' }, currentRound(state).judgeId).state;
+    state = ok(state, { type: 'nextRound' }, judgeOf(state)).state;
     expect(allResponseIds(state)).not.toContain(removed);
     expect(state.retiredResponseIds).toEqual([]);
   });

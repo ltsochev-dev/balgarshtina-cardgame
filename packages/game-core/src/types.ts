@@ -4,6 +4,7 @@ import type {
   ClientAction,
   GameErrorCode,
   GameEvent,
+  GameMode,
   GameOverReason,
   Phase,
   PlayerId,
@@ -11,6 +12,7 @@ import type {
   ReactionCounts,
   ReactionKind,
   ResponseCard,
+  RoundWinner,
   Settings,
   SubmissionId,
 } from '@balgarshtina/protocol';
@@ -31,16 +33,22 @@ export interface Submission {
   revealed: boolean;
 }
 
+/** `judgeId` is null in vote mode. A round is decided once `winners` is not empty: one in judge mode, ties share it in vote mode. */
 export interface RoundState {
   number: number;
-  judgeId: PlayerId;
+  judgeId: PlayerId | null;
   promptId: CardId;
   expectedPlayerIds: PlayerId[];
   submissions: Submission[];
-  winner: { playerId: PlayerId; submissionId: SubmissionId } | null;
+  winners: RoundWinner[];
   swappedPlayerIds: PlayerId[];
   reactions: RoundReactions;
+  voterIds: PlayerId[];
+  votes: RoundVotes;
 }
+
+/** Each voter's choice; secret until the round is decided. */
+export type RoundVotes = Record<PlayerId, SubmissionId>;
 
 /** Who placed which reaction on which submission; the view shows only counts and the viewer's own. */
 export type RoundReactions = Record<SubmissionId, Partial<Record<ReactionKind, PlayerId[]>>>;
@@ -55,19 +63,22 @@ export interface GameOver {
   winnerIds: PlayerId[];
 }
 
+/** `votes` is null in judge mode. */
 export interface PlayRecord {
   playerId: PlayerId;
   cardIds: CardId[];
   reactions: ReactionCounts;
+  votes: number | null;
 }
 
-/** A round as it ended: `winnerId` is null when it was skipped or the game ended before a pick. */
+/** A round as it ended: `winnerIds` is empty when it was skipped or the game ended before a winner; vote mode ties list several. */
 export interface RoundRecord {
   number: number;
-  judgeId: PlayerId;
+  mode: GameMode;
+  judgeId: PlayerId | null;
   promptId: CardId;
   plays: PlayRecord[];
-  winnerId: PlayerId | null;
+  winnerIds: PlayerId[];
   swaps: PlayerId[];
 }
 

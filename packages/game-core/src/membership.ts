@@ -2,11 +2,23 @@ import type { GameEvent, PlayerId } from '@balgarshtina/protocol';
 import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
 import { discardResponses } from './decks';
 import { findPlayer, nextHost } from './players';
-import { advanceIfAllSubmitted, clearRound, endGame, skipRound } from './round';
-import type { GameState } from './types';
+import {
+  advanceIfAllSubmitted,
+  advanceIfAllVoted,
+  clearRound,
+  endGame,
+  isDecided,
+  skipRound,
+} from './round';
+import type { GameState, RoundState } from './types';
 
 export function isMidGame(game: GameState): boolean {
-  return game.phase === 'submitting' || game.phase === 'judging' || game.phase === 'roundResult';
+  return (
+    game.phase === 'submitting' ||
+    game.phase === 'judging' ||
+    game.phase === 'voting' ||
+    game.phase === 'roundResult'
+  );
 }
 
 export function removePlayer(
@@ -33,7 +45,7 @@ export function removePlayer(
   }
   if (!isMidGame(game)) return;
   if (game.players.length < MIN_PLAYERS) {
-    if (game.round && !game.round.winner) clearRound(game);
+    if (game.round && !isDecided(game.round)) clearRound(game);
     endGame(game, events, 'notEnoughPlayers');
     return;
   }
@@ -52,6 +64,26 @@ function withdrawFromRound(game: GameState, events: GameEvent[], playerId: Playe
   const own = round.submissions.filter((submission) => submission.playerId === playerId);
   for (const submission of own) discardResponses(game, submission.cardIds);
   round.submissions = round.submissions.filter((submission) => submission.playerId !== playerId);
-  if (game.phase === 'judging' && round.submissions.length === 0) skipRound(game, events);
+  if (game.phase === 'voting') {
+    withdrawVotes(
+      round,
+      playerId,
+      own.map((submission) => submission.id),
+    );
+    advanceIfAllVoted(game, events);
+  } else if (game.phase === 'judging' && round.submissions.length === 0) skipRound(game, events);
   else advanceIfAllSubmitted(game, events);
+}
+
+/** Votes for a withdrawn submission are cancelled, so those voters choose again. */
+function withdrawVotes(
+  round: RoundState,
+  playerId: PlayerId,
+  withdrawn: readonly (string | null)[],
+): void {
+  round.voterIds = round.voterIds.filter((id) => id !== playerId);
+  delete round.votes[playerId];
+  for (const [voterId, choice] of Object.entries(round.votes)) {
+    if (withdrawn.includes(choice)) delete round.votes[voterId];
+  }
 }

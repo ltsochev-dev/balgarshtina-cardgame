@@ -17,6 +17,7 @@ const play = (playerId: PlayerId, counts: Partial<ReactionCounts> = {}): PlayRec
   playerId,
   cardIds: [`r-${playerId}`],
   reactions: reactions(counts),
+  votes: null,
 });
 
 let roundNumber = 0;
@@ -28,7 +29,15 @@ function round(
   swaps: PlayerId[] = [],
 ): RoundRecord {
   roundNumber += 1;
-  return { number: roundNumber, judgeId, promptId: `p${roundNumber}`, plays, winnerId, swaps };
+  return {
+    number: roundNumber,
+    mode: 'judge',
+    judgeId,
+    promptId: `p${roundNumber}`,
+    plays,
+    winnerIds: winnerId === null ? [] : [winnerId],
+    swaps,
+  };
 }
 
 const log = (...rounds: RoundRecord[]): GameLog => ({ startedAt: 0, rounds, departed: [] });
@@ -40,6 +49,20 @@ function won(judge: PlayerId, winner: PlayerId | null): RoundRecord {
     winner,
     ['a', 'b', 'c'].filter((id) => id !== judge).map((id) => play(id)),
   );
+}
+
+/** A voted round among a, b and c (no judge), won by every player in `winners`. */
+function voted(winners: PlayerId[], plays: PlayRecord[] = ['a', 'b', 'c'].map((id) => play(id))) {
+  roundNumber += 1;
+  return {
+    number: roundNumber,
+    mode: 'vote',
+    judgeId: null,
+    promptId: `p${roundNumber}`,
+    plays,
+    winnerIds: winners,
+    swaps: [],
+  } satisfies RoundRecord;
 }
 
 const kinds = (gameLog: GameLog) => awardsFor(gameLog).awards.map((award) => award.kind);
@@ -113,6 +136,23 @@ describe('awardsFor', () => {
       round('c', 'a', [play('a'), play('b', { laugh: 2 })]),
     );
     expect(kinds(game)).toEqual(['streak', 'laughs', 'fire', 'boos']);
+  });
+
+  describe('in vote mode', () => {
+    it('counts a voted round like a pick, a tie as a win for each winner', () => {
+      const game = log(voted(['a', 'b']), voted(['a', 'b']), voted(['c']), voted(['b']));
+      expect(awardsFor(game).awards).toEqual([{ kind: 'streak', playerIds: ['a', 'b'], count: 2 }]);
+    });
+
+    it('never gives Строг съдия', () => {
+      const game = log(voted(['b'], [play('a', { laugh: 3 }), play('b'), play('c', { fire: 1 })]));
+      expect(kinds(game)).not.toContain('strictJudge');
+    });
+
+    it('can pick the card of the game from any winner of a tie', () => {
+      const game = log(voted(['a', 'b'], [play('a', { laugh: 1 }), play('b', { laugh: 2 })]));
+      expect(awardsFor(game).cardOfTheGame?.playerId).toBe('b');
+    });
   });
 
   describe('card of the game', () => {

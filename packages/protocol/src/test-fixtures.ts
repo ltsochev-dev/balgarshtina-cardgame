@@ -20,6 +20,7 @@ export const samplePlayerView: PlayerView = {
       isJudge: false,
       inRound: true,
       hasSubmitted: true,
+      hasVoted: false,
       swappedThisRound: false,
       handCount: 6,
     },
@@ -40,7 +41,9 @@ export const samplePlayerView: PlayerView = {
       },
     ],
     mySubmission: null,
-    winner: null,
+    winners: [],
+    voterIds: [],
+    myVote: null,
   },
   gameOver: null,
 };

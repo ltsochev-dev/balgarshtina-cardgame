@@ -13,7 +13,7 @@ import { awardsFor } from './awards';
 import { copySettings } from './game';
 import { findPlayer } from './players';
 import { reactionsView } from './reactions';
-import { currentPrompt } from './round';
+import { currentPrompt, isDecided, votesFor } from './round';
 import type { GameOver, GameState, PlayerState, RoundState, Submission } from './types';
 
 function responseCards(game: GameState, cardIds: readonly CardId[]): ResponseCard[] {
@@ -34,6 +34,7 @@ function summarize(game: GameState, player: PlayerState): PlayerSummary {
     isJudge: round?.judgeId === player.id,
     inRound: round?.expectedPlayerIds.includes(player.id) ?? false,
     hasSubmitted: round?.submissions.some((s) => s.playerId === player.id) ?? false,
+    hasVoted: round ? Object.hasOwn(round.votes, player.id) : false,
     swappedThisRound: round?.swappedPlayerIds.includes(player.id) ?? false,
     handCount: player.hand.length,
   };
@@ -47,13 +48,15 @@ function submissionView(
 ): SubmissionView {
   const id = submission.id ?? '';
   const reactions = reactionsView(round, submission.id, viewerId);
-  if (round.winner) {
+  if (isDecided(round)) {
+    const voterIds = votesFor(round, submission.id);
     return {
       id,
       revealed: true,
       cards: responseCards(game, submission.cardIds),
       playerId: submission.playerId,
       reactions,
+      ...(game.settings.mode === 'vote' ? { votes: voterIds.length, voterIds } : {}),
     };
   }
   if (!submission.revealed) return { id, revealed: false, reactions };
@@ -72,7 +75,9 @@ function roundView(game: GameState, round: RoundState, playerId: PlayerId): Roun
       ? round.submissions.map((submission) => submissionView(game, round, submission, playerId))
       : [],
     mySubmission: mine ? responseCards(game, mine.cardIds) : null,
-    winner: round.winner ? { ...round.winner } : null,
+    winners: round.winners.map((winner) => ({ ...winner })),
+    voterIds: [...round.voterIds],
+    myVote: round.votes[playerId] ?? null,
   };
 }
 

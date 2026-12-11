@@ -119,6 +119,12 @@ export function currentRound(state: GameState): RoundState {
   return state.round;
 }
 
+export function judgeOf(state: GameState): PlayerId {
+  const judgeId = currentRound(state).judgeId;
+  if (judgeId === null) throw new Error('No judge in vote mode');
+  return judgeId;
+}
+
 export function handOf(state: GameState, id: PlayerId): CardId[] {
   const player = state.players.find((p) => p.id === id);
   if (!player) throw new Error(`No player ${id}`);
@@ -153,7 +159,7 @@ export function revealAll(state: GameState): GameState {
   const round = currentRound(state);
   for (const submission of round.submissions) {
     if (submission.revealed || submission.id === null) continue;
-    next = ok(next, { type: 'reveal', submissionId: submission.id }, round.judgeId).state;
+    next = ok(next, { type: 'reveal', submissionId: submission.id }, judgeOf(state)).state;
   }
   return next;
 }
@@ -163,7 +169,7 @@ export function winRound(state: GameState, winnerId?: PlayerId): GameState {
   const round = currentRound(judging);
   const submission = round.submissions.find((s) => s.playerId === winnerId) ?? round.submissions[0];
   if (!submission?.id) throw new Error('No submission to pick');
-  return ok(judging, { type: 'pick', submissionId: submission.id }, round.judgeId).state;
+  return ok(judging, { type: 'pick', submissionId: submission.id }, judgeOf(judging)).state;
 }
 
 export function allResponseIds(state: GameState): CardId[] {
@@ -209,7 +215,7 @@ export function expectViewIsSafe(state: GameState, viewerId: PlayerId): void {
     ...state.responseDiscard.filter((id) => !shownAtGameOver.has(id)),
   ];
   const round = state.round;
-  if (round && !round.winner) {
+  if (round && round.winners.length === 0) {
     hidden.push(
       ...round.submissions
         .filter((s) => !s.revealed && s.playerId !== viewerId)
@@ -227,8 +233,10 @@ export function expectViewIsSafe(state: GameState, viewerId: PlayerId): void {
   expect(json).not.toMatch(
     /"(rng|seed|promptDeck|responseDeck|responseDiscard|promptDiscard|log|departed)"/,
   );
-  if (round && !round.winner) {
-    const owners = (view.round?.submissions ?? []).filter((submission) => 'playerId' in submission);
-    expect(owners).toEqual([]);
+  if (round && round.winners.length === 0) {
+    const submissions = view.round?.submissions ?? [];
+    expect(submissions.filter((submission) => 'playerId' in submission)).toEqual([]);
+    expect(submissions.filter((s) => 'votes' in s || 'voterIds' in s)).toEqual([]);
+    expect(view.round?.myVote ?? null).toBe(round.votes[viewerId] ?? null);
   }
 }

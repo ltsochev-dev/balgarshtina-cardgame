@@ -13,4 +13,5 @@ export const DEFAULT_SETTINGS: Settings = {
   maxPlayers: 10,
   pickTwoDrawsOne: true,
   firstJudge: { kind: 'host' },
+  mode: 'judge',
 };

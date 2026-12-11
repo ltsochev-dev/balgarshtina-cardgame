@@ -1,4 +1,4 @@
-import type { CardPool, GameEvent } from '@balgarshtina/protocol';
+import type { CardPool, GameEvent, GameMode } from '@balgarshtina/protocol';
 import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
 import { describe, expect, it } from 'vitest';
 import { byPlayer, byTimer } from './actor';
@@ -81,7 +81,24 @@ function roundMove(state: GameState, rng: Rng): Move {
       cardIds.push(...available.splice(rng.int(available.length), 1));
     return { action: { type: 'submit', cardIds }, by: byPlayer(playerId) };
   }
-  if (state.phase === 'judging') {
+  if (state.phase === 'voting') {
+    const roll = rng.next();
+    if (roll < 0.02) return { action: { type: 'skipRound' }, by: hostActor(state) };
+    const waiting = round.voterIds.filter((id) => !Object.hasOwn(round.votes, id));
+    if (roll < 0.06) {
+      return {
+        action: { type: 'skipPlayer', playerId: choose(rng, waiting) },
+        by: hostActor(state),
+      };
+    }
+    const voterId = choose(rng, waiting);
+    const target = choose(
+      rng,
+      round.submissions.filter((s) => s.playerId !== voterId),
+    );
+    return { action: { type: 'vote', submissionId: target.id ?? '' }, by: byPlayer(voterId) };
+  }
+  if (state.phase === 'judging' && round.judgeId !== null) {
     if (rng.next() < 0.02) return { action: { type: 'skipRound' }, by: hostActor(state) };
     const judge = byPlayer(round.judgeId);
     const hidden = round.submissions.filter((s) => !s.revealed);
@@ -89,12 +106,8 @@ function roundMove(state: GameState, rng: Rng): Move {
     const submissionId = target.id ?? '';
     return { action: { type: hidden.length > 0 ? 'reveal' : 'pick', submissionId }, by: judge };
   }
-  const judgePresent = state.players.some((p) => p.id === round.judgeId);
-  const by = choose(rng, [
-    byTimer,
-    hostActor(state),
-    ...(judgePresent ? [byPlayer(round.judgeId)] : []),
-  ]);
+  const judge = state.players.find((p) => p.id === round.judgeId);
+  const by = choose(rng, [byTimer, hostActor(state), ...(judge ? [byPlayer(judge.id)] : [])]);
   return { action: { type: 'nextRound' }, by };
 }
 
@@ -112,8 +125,13 @@ function expectInvariants(
     expect(player.hand.length).toBeLessThanOrEqual(state.settings.handSize + 2);
   if (state.phase !== 'gameOver') {
     const round = currentRound(state);
-    if (state.phase !== 'roundResult') expect(ids).toContain(round.judgeId);
-    expect(round.expectedPlayerIds).not.toContain(round.judgeId);
+    if (state.settings.mode === 'vote') {
+      expect(round.judgeId).toBeNull();
+      if (state.phase === 'voting') for (const id of round.voterIds) expect(ids).toContain(id);
+    } else {
+      if (state.phase !== 'roundResult') expect(ids).toContain(round.judgeId);
+      expect(round.expectedPlayerIds).not.toContain(round.judgeId);
+    }
     for (const id of round.expectedPlayerIds) expect(ids).toContain(id);
   }
   for (const event of events) {
@@ -124,8 +142,9 @@ function expectInvariants(
   }
   if (state.phase === 'gameOver' && state.gameOver) {
     if (state.gameOver.reason === 'scoreLimit') {
-      const winner = state.players.find((p) => p.id === state.gameOver?.winnerIds[0]);
-      expect(winner?.score).toBe(state.settings.scoreLimit);
+      const winners = state.players.filter((p) => state.gameOver?.winnerIds.includes(p.id));
+      expect(winners.length).toBeGreaterThan(0);
+      for (const winner of winners) expect(winner.score).toBe(state.settings.scoreLimit);
     } else {
       expect(state.gameOver.winnerIds).toEqual(leaderIds(state));
     }
@@ -138,10 +157,10 @@ function expectInvariants(
   expectViewIsSafe(state, 'outsider');
 }
 
-function playOut(seed: number): { final: GameState; steps: number } {
+function playOut(seed: number, mode: GameMode = 'judge'): { final: GameState; steps: number } {
   const rng = createRng(seed * 7919 + 13);
   const count = 3 + rng.int(4);
-  let state = lobby(count, { scoreLimit: 3 + rng.int(5), handSize: 5 + rng.int(3) });
+  let state = lobby(count, { scoreLimit: 3 + rng.int(5), handSize: 5 + rng.int(3), mode });
   state = ok(state, { type: 'startGame', pool, seed, startedAt: 1_000 }, 'p0').state;
   let joins = 0;
   let steps = 0;
@@ -162,6 +181,15 @@ describe('full-game simulation', () => {
     const reasons = new Set<string>();
     for (let seed = 1; seed <= 100; seed++) {
       const { final } = playOut(seed);
+      reasons.add(final.gameOver?.reason ?? '');
+    }
+    expect([...reasons].sort()).toEqual(['notEnoughPlayers', 'promptsExhausted', 'scoreLimit']);
+  }, 60_000);
+
+  it('plays random vote-mode games to gameOver while keeping every invariant', () => {
+    const reasons = new Set<string>();
+    for (let seed = 1; seed <= 100; seed++) {
+      const { final } = playOut(seed, 'vote');
       reasons.add(final.gameOver?.reason ?? '');
     }
     expect([...reasons].sort()).toEqual(['notEnoughPlayers', 'promptsExhausted', 'scoreLimit']);

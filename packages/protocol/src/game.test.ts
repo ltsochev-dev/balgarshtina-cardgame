@@ -55,6 +55,11 @@ describe('settingsSchema', () => {
     );
   });
 
+  it('accepts both modes and rejects others', () => {
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, mode: 'vote' }).success).toBe(true);
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, mode: 'chaos' }).success).toBe(false);
+  });
+
   it('rejects a hand size out of range', () => {
     expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, handSize: 2 }).success).toBe(false);
   });
@@ -68,6 +73,7 @@ describe('clientActionSchema', () => {
     { type: 'submit', cardIds: ['c1', 'c2'] },
     { type: 'reveal', submissionId: 's1' },
     { type: 'pick', submissionId: 's1' },
+    { type: 'vote', submissionId: 's1' },
     { type: 'swapHand' },
     { type: 'react', submissionId: 's1', reaction: 'fire' },
     { type: 'nextRound' },
@@ -87,6 +93,8 @@ describe('clientActionSchema', () => {
     { type: 'kick', playerId: '' },
     { type: 'react', submissionId: 's1', reaction: 'heart' },
     { type: 'react', submissionId: 's1' },
+    { type: 'vote' },
+    { type: 'updateSettings', settings: { mode: 'chaos' } },
     { type: 'updateSettings', settings: { handSize: 100 } },
     {},
   ])('rejects %j', (action) => {
@@ -163,6 +171,48 @@ describe('playerViewSchema', () => {
     expect(withAwards([{ ...award, players: [] }])).toBe(false);
     expect(withAwards([{ ...award, count: 0 }])).toBe(false);
     expect(withAwards([award, award, award, award, award])).toBe(false);
+  });
+
+  it('accepts a voting result with vote counts, voters and several winners', () => {
+    const view: PlayerView = {
+      ...samplePlayerView,
+      phase: 'roundResult',
+      settings: { ...DEFAULT_SETTINGS, mode: 'vote' },
+      round: {
+        number: 2,
+        judgeId: null,
+        prompt: { id: 'q1', text: 'Най-хубавото на лятото: ___.', pick: 1, draw: 0 },
+        submittedCount: 2,
+        submissions: [
+          {
+            id: 's1',
+            revealed: true,
+            cards: [{ id: 'r1', text: 'Баба ми на дискотека' }],
+            playerId: 'p1',
+            reactions: { counts: { laugh: 0, fire: 0, skull: 0, down: 0 }, mine: [] },
+            votes: 1,
+            voterIds: ['p2'],
+          },
+          {
+            id: 's2',
+            revealed: true,
+            cards: [{ id: 'r9', text: 'Ракия' }],
+            playerId: 'p2',
+            reactions: { counts: { laugh: 0, fire: 0, skull: 0, down: 0 }, mine: [] },
+            votes: 1,
+            voterIds: ['p1'],
+          },
+        ],
+        mySubmission: [{ id: 'r1', text: 'Баба ми на дискотека' }],
+        winners: [
+          { playerId: 'p1', submissionId: 's1' },
+          { playerId: 'p2', submissionId: 's2' },
+        ],
+        voterIds: ['p1', 'p2'],
+        myVote: 's2',
+      },
+    };
+    expect(playerViewSchema.parse(view)).toEqual(view);
   });
 
   it('rejects an unknown phase', () => {

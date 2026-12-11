@@ -17,10 +17,11 @@ import { findPlayer, firstJudge, normalizeNickname } from './players';
 import { toggleReaction } from './reactions';
 import {
   advanceIfAllSubmitted,
+  advanceIfAllVoted,
   clearRound,
   currentPrompt,
-  endGame,
-  recordRound,
+  decideRound,
+  isDecided,
   rerecordRound,
   skipRound,
   startRound,
@@ -111,7 +112,7 @@ export function startGame(turn: Turn, pool: CardPool, seed: number, startedAt: n
   game.log = emptyGameLog(startedAt);
   loadDecks(game, pool);
   events.push({ type: 'gameStarted' });
-  startRound(game, events, firstJudge(game));
+  startRound(game, events, firstJudge);
   return undefined;
 }
 
@@ -193,13 +194,14 @@ export function react(turn: Turn, submissionId: SubmissionId, reaction: Reaction
   const player = actingPlayer(turn);
   if (!player) return 'PLAYER_NOT_FOUND';
   const round = game.round;
-  if ((game.phase !== 'judging' && game.phase !== 'roundResult') || !round) return 'WRONG_PHASE';
+  const open = game.phase === 'judging' || game.phase === 'voting' || game.phase === 'roundResult';
+  if (!open || !round) return 'WRONG_PHASE';
   const submission = round.submissions.find((candidate) => candidate.id === submissionId);
   if (!submission || submission.id === null) return 'SUBMISSION_NOT_FOUND';
   if (!submission.revealed) return 'NOT_ALLOWED';
   if (submission.playerId === player.id) return 'CANNOT_TARGET_SELF';
   toggleReaction(round, submission.id, reaction, player.id);
-  if (round.winner) rerecordRound(game, round);
+  if (isDecided(round)) rerecordRound(game, round);
   return undefined;
 }
 
@@ -229,26 +231,25 @@ export function pick(turn: Turn, submissionId: SubmissionId): Outcome {
   const submission = round.submissions.find((candidate) => candidate.id === submissionId);
   if (!submission || submission.id === null) return 'SUBMISSION_NOT_FOUND';
   if (!round.submissions.every((candidate) => candidate.revealed)) return 'NOT_ALL_REVEALED';
-  const winner = findPlayer(game, submission.playerId);
-  if (!winner) return 'SUBMISSION_NOT_FOUND';
-  winner.score += 1;
-  round.winner = { playerId: winner.id, submissionId: submission.id };
-  recordRound(game, round);
-  events.push({
-    type: 'roundWon',
-    playerId: winner.id,
-    submissionId: submission.id,
-    cards: submission.cardIds.map((id) => ({ ...responseCard(game, id) })),
-  });
-  if (winner.score >= game.settings.scoreLimit) endGame(game, events, 'scoreLimit', [winner.id]);
-  else game.phase = 'roundResult';
+  if (!findPlayer(game, submission.playerId)) return 'SUBMISSION_NOT_FOUND';
+  decideRound(game, events, round, [submission]);
   return undefined;
 }
 
-function responseCard(game: GameState, id: CardId) {
-  const card = game.cards.responses[id];
-  if (!card) throw new Error(`Unknown response card ${id}`);
-  return card;
+export function vote(turn: Turn, submissionId: SubmissionId): Outcome {
+  const { game, events } = turn;
+  const player = actingPlayer(turn);
+  if (!player) return 'PLAYER_NOT_FOUND';
+  const round = game.round;
+  if (game.phase !== 'voting' || !round) return 'WRONG_PHASE';
+  if (!round.voterIds.includes(player.id)) return 'NOT_A_VOTER';
+  if (Object.hasOwn(round.votes, player.id)) return 'ALREADY_VOTED';
+  const submission = round.submissions.find((candidate) => candidate.id === submissionId);
+  if (!submission || submission.id === null) return 'SUBMISSION_NOT_FOUND';
+  if (submission.playerId === player.id) return 'CANNOT_TARGET_SELF';
+  round.votes[player.id] = submission.id;
+  advanceIfAllVoted(game, events);
+  return undefined;
 }
 
 export function nextRound(turn: Turn): Outcome {
@@ -267,9 +268,10 @@ export function skipPlayer(turn: Turn, targetId: PlayerId): Outcome {
   const { game, events, actor } = turn;
   if (actor.kind === 'player' && !actingPlayer(turn)) return 'PLAYER_NOT_FOUND';
   const round = game.round;
-  if (game.phase !== 'submitting' || !round) return 'WRONG_PHASE';
+  if ((game.phase !== 'submitting' && game.phase !== 'voting') || !round) return 'WRONG_PHASE';
   if (!canControlRound(turn)) return 'NOT_HOST';
   if (!findPlayer(game, targetId)) return 'PLAYER_NOT_FOUND';
+  if (game.phase === 'voting') return skipVoter(game, events, round, targetId);
   if (round.judgeId === targetId) return 'IS_JUDGE';
   if (hasSubmitted(round, targetId)) return 'ALREADY_SUBMITTED';
   if (!round.expectedPlayerIds.includes(targetId)) return 'NOT_IN_ROUND';
@@ -278,10 +280,26 @@ export function skipPlayer(turn: Turn, targetId: PlayerId): Outcome {
   return undefined;
 }
 
+/** A skipped voter's submission stays in; only their vote is dropped. */
+function skipVoter(
+  game: GameState,
+  events: GameEvent[],
+  round: RoundState,
+  targetId: PlayerId,
+): Outcome {
+  if (!round.voterIds.includes(targetId)) return 'NOT_A_VOTER';
+  if (Object.hasOwn(round.votes, targetId)) return 'ALREADY_VOTED';
+  round.voterIds = round.voterIds.filter((id) => id !== targetId);
+  advanceIfAllVoted(game, events);
+  return undefined;
+}
+
 export function skipCurrentRound(turn: Turn): Outcome {
   const { game, events, actor } = turn;
   if (actor.kind === 'player' && !actingPlayer(turn)) return 'PLAYER_NOT_FOUND';
-  if (game.phase !== 'submitting' && game.phase !== 'judging') return 'WRONG_PHASE';
+  if (game.phase !== 'submitting' && game.phase !== 'judging' && game.phase !== 'voting') {
+    return 'WRONG_PHASE';
+  }
   if (!canControlRound(turn)) return 'NOT_HOST';
   skipRound(game, events);
   return undefined;

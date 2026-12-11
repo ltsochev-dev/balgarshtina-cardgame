@@ -188,7 +188,7 @@ describe('kick and leave', () => {
     const result = winRound(started(4, { pool }), 'p2');
     const next = ok(result, { type: 'leave' }, 'p2').state;
     expect(next.phase).toBe('roundResult');
-    expect(currentRound(next).winner?.playerId).toBe('p2');
+    expect(currentRound(next).winners.map((w) => w.playerId)).toEqual(['p2']);
     expectCardsConserved(next, pool);
     const after = ok(next, { type: 'nextRound' }, 'p0').state;
     expect(currentRound(after).judgeId).toBe('p1');

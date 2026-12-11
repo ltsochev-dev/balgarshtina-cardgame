@@ -28,14 +28,16 @@ describe('game log', () => {
     expect(state.log.rounds).toEqual([
       {
         number: 1,
+        mode: 'judge',
         judgeId: 'p0',
         promptId: round.promptId,
         plays: round.submissions.map((s) => ({
           playerId: s.playerId,
           cardIds: s.cardIds,
           reactions: noReactions,
+          votes: null,
         })),
-        winnerId: 'p2',
+        winnerIds: ['p2'],
         swaps: [],
       },
     ]);
@@ -50,10 +52,18 @@ describe('game log', () => {
     expect(state.log.rounds).toEqual([
       {
         number: 1,
+        mode: 'judge',
         judgeId: 'p0',
         promptId: round.promptId,
-        plays: [{ playerId: 'p1', cardIds: round.submissions[0]?.cardIds, reactions: noReactions }],
-        winnerId: null,
+        plays: [
+          {
+            playerId: 'p1',
+            cardIds: round.submissions[0]?.cardIds,
+            reactions: noReactions,
+            votes: null,
+          },
+        ],
+        winnerIds: [],
         swaps: [],
       },
     ]);
@@ -63,9 +73,9 @@ describe('game log', () => {
   it('records the round skipped when the judge leaves, and the judge as departed', () => {
     const judging = submitAll(started(4, { pool }));
     const state = ok(judging, { type: 'leave' }, 'p0').state;
-    expect(state.log.rounds.map((r) => [r.number, r.judgeId, r.winnerId, r.plays.length])).toEqual([
-      [1, 'p0', null, 3],
-    ]);
+    expect(state.log.rounds.map((r) => [r.number, r.judgeId, r.winnerIds, r.plays.length])).toEqual(
+      [[1, 'p0', [], 3]],
+    );
     expect(state.log.departed).toEqual([{ id: 'p0', nickname: 'Иван', score: 0 }]);
   });
 
@@ -84,14 +94,14 @@ describe('game log', () => {
     const submitted = submitFor(started(3, { pool }), 'p1');
     const state = ok(submitted, { type: 'leave' }, 'p2').state;
     expect(state.phase).toBe('gameOver');
-    expect(state.log.rounds).toEqual([expect.objectContaining({ number: 1, winnerId: null })]);
+    expect(state.log.rounds).toEqual([expect.objectContaining({ number: 1, winnerIds: [] })]);
     expect(state.log.departed.map((p) => p.id)).toEqual(['p2']);
   });
 
   it('keeps the final won round when the score limit ends the game', () => {
     const state = winRound(started(3, { pool, settings: { scoreLimit: 1 } }), 'p1');
     expect(state.phase).toBe('gameOver');
-    expect(state.log.rounds).toEqual([expect.objectContaining({ number: 1, winnerId: 'p1' })]);
+    expect(state.log.rounds).toEqual([expect.objectContaining({ number: 1, winnerIds: ['p1'] })]);
   });
 
   it('is cleared by playAgain, and the next game gets its own start time', () => {

@@ -91,7 +91,7 @@ describe('viewFor', () => {
   it('reveals every owner once the winner is picked', () => {
     const result = winRound(started(3, { pool }), 'p2');
     const view = viewFor(result, 'p1');
-    expect(view.round?.winner?.playerId).toBe('p2');
+    expect(view.round?.winners.map((w) => w.playerId)).toEqual(['p2']);
     expect(view.round?.submissions.map((s) => s.playerId).sort()).toEqual(['p1', 'p2']);
   });
 

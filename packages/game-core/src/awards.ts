@@ -35,10 +35,9 @@ export function applause(reactions: ReactionCounts): number {
   return reactions.laugh + reactions.fire + reactions.skull;
 }
 
-function winningPlay(round: RoundRecord): PlayRecord | undefined {
-  return round.winnerId === null
-    ? undefined
-    : round.plays.find((play) => play.playerId === round.winnerId);
+/** A voted round's winners count like a judge's pick: a tie has several winning plays. */
+function winningPlays(round: RoundRecord): PlayRecord[] {
+  return round.plays.filter((play) => round.winnerIds.includes(play.playerId));
 }
 
 function leaders(tally: Map<PlayerId, number>, minimum: number): Omit<EarnedAward, 'kind'> | null {
@@ -57,13 +56,15 @@ function longestStreaks(rounds: readonly RoundRecord[]): Map<PlayerId, number> {
   const current = new Map<PlayerId, number>();
   const longest = new Map<PlayerId, number>();
   for (const round of rounds) {
-    if (round.winnerId === null) continue;
+    if (round.winnerIds.length === 0) continue;
     for (const play of round.plays) {
-      if (play.playerId !== round.winnerId) current.set(play.playerId, 0);
+      if (!round.winnerIds.includes(play.playerId)) current.set(play.playerId, 0);
     }
-    const run = (current.get(round.winnerId) ?? 0) + 1;
-    current.set(round.winnerId, run);
-    longest.set(round.winnerId, Math.max(longest.get(round.winnerId) ?? 0, run));
+    for (const winnerId of round.winnerIds) {
+      const run = (current.get(winnerId) ?? 0) + 1;
+      current.set(winnerId, run);
+      longest.set(winnerId, Math.max(longest.get(winnerId) ?? 0, run));
+    }
   }
   return longest;
 }
@@ -82,12 +83,12 @@ function handSwaps(rounds: readonly RoundRecord[]): Map<PlayerId, number> {
   return tally;
 }
 
-/** A judge's pick counts when it got the least applause of the round and another card got more. */
+/** A judge's pick counts when it got the least applause of the round and another card got more; judge mode only. */
 function picksAgainstTheTable(rounds: readonly RoundRecord[]): Map<PlayerId, number> {
   const tally = new Map<PlayerId, number>();
   for (const round of rounds) {
-    const won = winningPlay(round);
-    if (!won) continue;
+    const [won] = winningPlays(round);
+    if (round.mode !== 'judge' || round.judgeId === null || !won) continue;
     const others = round.plays
       .filter((play) => play !== won)
       .map((play) => applause(play.reactions));
@@ -106,16 +107,17 @@ function picksAgainstTheTable(rounds: readonly RoundRecord[]): Map<PlayerId, num
 function cardOfTheGame(rounds: readonly RoundRecord[]): CardOfTheGameRecord | null {
   let best: CardOfTheGameRecord | null = null;
   for (const round of rounds) {
-    const won = winningPlay(round);
-    if (!won || applause(won.reactions) === 0) continue;
-    if (best && applause(best.reactions) >= applause(won.reactions)) continue;
-    best = {
-      roundNumber: round.number,
-      promptId: round.promptId,
-      playerId: won.playerId,
-      cardIds: [...won.cardIds],
-      reactions: { ...won.reactions },
-    };
+    for (const won of winningPlays(round)) {
+      if (applause(won.reactions) === 0) continue;
+      if (best && applause(best.reactions) >= applause(won.reactions)) continue;
+      best = {
+        roundNumber: round.number,
+        promptId: round.promptId,
+        playerId: won.playerId,
+        cardIds: [...won.cardIds],
+        reactions: { ...won.reactions },
+      };
+    }
   }
   return best;
 }

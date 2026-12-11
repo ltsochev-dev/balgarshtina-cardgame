@@ -52,6 +52,9 @@ export const firstJudgeSchema = z.discriminatedUnion('kind', [
 ]);
 export type FirstJudge = z.infer<typeof firstJudgeSchema>;
 
+export const gameModeSchema = z.enum(['judge', 'vote']);
+export type GameMode = z.infer<typeof gameModeSchema>;
+
 export const settingsSchema = z.object({
   locale: localeSchema,
   packIds: z
@@ -64,6 +67,7 @@ export const settingsSchema = z.object({
   maxPlayers: z.number().int().min(3).max(20),
   pickTwoDrawsOne: z.boolean(),
   firstJudge: firstJudgeSchema,
+  mode: gameModeSchema,
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -71,7 +75,14 @@ export const reactionKindSchema = z.enum(['laugh', 'fire', 'skull', 'down']);
 export type ReactionKind = z.infer<typeof reactionKindSchema>;
 export const REACTION_KINDS = reactionKindSchema.options;
 
-export const phaseSchema = z.enum(['lobby', 'submitting', 'judging', 'roundResult', 'gameOver']);
+export const phaseSchema = z.enum([
+  'lobby',
+  'submitting',
+  'judging',
+  'voting',
+  'roundResult',
+  'gameOver',
+]);
 export type Phase = z.infer<typeof phaseSchema>;
 
 export const clientActionSchema = z.discriminatedUnion('type', [
@@ -96,6 +107,7 @@ export const clientActionSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('reveal'), submissionId: submissionIdSchema }),
   z.strictObject({ type: z.literal('pick'), submissionId: submissionIdSchema }),
+  z.strictObject({ type: z.literal('vote'), submissionId: submissionIdSchema }),
   z.strictObject({ type: z.literal('swapHand') }),
   z.strictObject({
     type: z.literal('react'),
@@ -119,6 +131,7 @@ export const playerSummarySchema = z.object({
   isJudge: z.boolean(),
   inRound: z.boolean(),
   hasSubmitted: z.boolean(),
+  hasVoted: z.boolean(),
   swappedThisRound: z.boolean(),
   handCount: z.number().int().min(0),
 });
@@ -139,17 +152,27 @@ export const submissionViewSchema = z.object({
   cards: z.array(responseCardSchema).optional(),
   playerId: playerIdSchema.optional(),
   reactions: submissionReactionsSchema,
+  votes: z.number().int().min(0).optional(),
+  voterIds: z.array(playerIdSchema).optional(),
 });
 export type SubmissionView = z.infer<typeof submissionViewSchema>;
 
+export const roundWinnerSchema = z.object({
+  playerId: playerIdSchema,
+  submissionId: submissionIdSchema,
+});
+export type RoundWinner = z.infer<typeof roundWinnerSchema>;
+
 export const roundViewSchema = z.object({
   number: z.number().int().min(1),
-  judgeId: playerIdSchema,
+  judgeId: playerIdSchema.nullable(),
   prompt: promptCardSchema,
   submittedCount: z.number().int().min(0),
   submissions: z.array(submissionViewSchema),
   mySubmission: z.array(responseCardSchema).nullable(),
-  winner: z.object({ playerId: playerIdSchema, submissionId: submissionIdSchema }).nullable(),
+  winners: z.array(roundWinnerSchema),
+  voterIds: z.array(playerIdSchema),
+  myVote: submissionIdSchema.nullable(),
 });
 export type RoundView = z.infer<typeof roundViewSchema>;
 
@@ -244,5 +267,7 @@ export const gameErrorCodeSchema = z.enum([
   'CANNOT_TARGET_SELF',
   'NOT_ENOUGH_POINTS',
   'ALREADY_SWAPPED',
+  'ALREADY_VOTED',
+  'NOT_A_VOTER',
 ]);
 export type GameErrorCode = z.infer<typeof gameErrorCodeSchema>;
