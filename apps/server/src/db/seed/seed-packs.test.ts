@@ -52,7 +52,7 @@ describe('seedPacks', () => {
 });
 
 describe('the committed seed packs', () => {
-  it('are valid pack files, and base has the converted starter cards', async () => {
+  it('are valid pack files, and base is the rewritten starter pack', async () => {
     const files = await readSeedPackFiles();
     expect(files.map((seed) => seed.name)).toContain('base.pack.json');
     for (const seed of files) expect(parsePackFileText(seed.text).ok).toBe(true);
@@ -62,12 +62,14 @@ describe('the committed seed packs', () => {
     );
     if (!base.ok) throw new Error(base.errors.join('\n'));
     expect(base.file.pack).toMatchObject({ slug: 'base', name: { bg: 'Основно тесте' } });
-    expect(base.file.prompts).toHaveLength(30);
-    expect(base.file.responses).toHaveLength(106);
-    expect([...base.file.prompts, ...base.file.responses].filter((c) => c.nsfw)).toHaveLength(4);
+    expect(base.file.prompts).toHaveLength(84);
+    expect(base.file.responses).toHaveLength(238);
+    expect([...base.file.prompts, ...base.file.responses].filter((c) => c.nsfw)).toHaveLength(9);
+    expect(base.file.prompts.every((card) => /^base-p\d{3}$/.test(card.id ?? ''))).toBe(true);
+    expect(base.file.responses.every((card) => /^base-r\d{3}$/.test(card.id ?? ''))).toBe(true);
     expect(base.file.prompts[0]).toEqual({
-      id: 'p256',
-      text: { bg: 'Какво е моята тайна на успеха? ___' },
+      id: 'base-p001',
+      text: { bg: 'Какво ме държи буден в 3 сутринта? ___' },
       draw: 0,
     });
   });
