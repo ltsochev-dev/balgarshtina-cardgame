@@ -91,7 +91,7 @@ describe('parsePackFile', () => {
           ],
         }),
       ),
-    ).toEqual(['prompts[1] (p5): 2 blanks in bg, 1 blanks in en']);
+    ).toEqual(['prompts[1] (p5): 2 blanks in bg, 1 in en']);
   });
 
   it('needs 1 to 3 blanks in a prompt', () => {

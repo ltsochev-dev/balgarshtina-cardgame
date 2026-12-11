@@ -77,7 +77,9 @@ const promptSchema = z.union([plainPrompt, promptObjectSchema]).superRefine((car
   if (counts.size > 1) {
     ctx.addIssue({
       code: 'custom',
-      message: blanks.map((entry) => `${entry.count} blanks in ${entry.locale}`).join(', '),
+      message: blanks
+        .map((entry, index) => `${entry.count}${index === 0 ? ' blanks' : ''} in ${entry.locale}`)
+        .join(', '),
     });
     return;
   }
@@ -273,7 +275,7 @@ function flattenUnions(issues: readonly z.core.$ZodIssue[]): z.core.$ZodIssue[] 
   });
 }
 
-/** One line per problem, naming the card: `prompts[4] (p5): 2 blanks in bg, 1 blanks in en`. */
+/** One line per problem, naming the card: `prompts[4] (p5): 2 blanks in bg, 1 in en`. */
 export function describePackFileIssues(raw: unknown, error: z.ZodError): string[] {
   return flattenUnions(error.issues).map((issue) => {
     const { label, rest } = labelOf(raw, issue.path);
