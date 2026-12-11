@@ -52,7 +52,9 @@ cards
   text          text                  -- Bulgarian (the default locale)
   nsfw          boolean default false
   active        boolean default true  -- retire cards instead of deleting them (history refers to them)
+  import_id     text null             -- the card's id in its pack file; null for cards made in the admin
   created_at    timestamptz default now()
+  UNIQUE (pack_id, import_id)         -- NULLs don't collide, so admin-made cards need none
   CHECK ((type='prompt' AND pick BETWEEN 1 AND 3) OR (type='response' AND pick IS NULL AND draw=0))
 
 card_locales                          -- a card's text in other languages
@@ -77,6 +79,34 @@ The `*_locales` tables keep a serial `id` (rather than a `(card_id, locale)` pri
   The number of blanks must equal `pick`; validate this in the admin.
 - **Bulgarian grammar:** a response dropped into a blank won't always agree in gender, number or definite article. Write responses as standalone
   noun phrases ("Баба ми на дискотека"), and write prompts so the blank works with any phrase (for example ending with a colon: "…: ___.").
+
+## Pack files
+
+Packs come in and go out as `.pack.json` files; the format is in [protocol.md](protocol.md#pack-files). Code: `cards/pack-plan.ts` (pure), `cards/pack-import.ts` and `cards/pack-export.ts` (database), `cli/` and `db/seed/seed-packs.ts`.
+
+**Importing** is two steps in one transaction (`importPack`): lock the pack row by slug, load the pack with every card (retired ones too) and the text of every active card in any pack, then `planPackImport` works out the diff without touching the database, and `applyPackPlan` writes it unless the plan has errors or it is a dry run. Every import plans first, so a dry run and a real import report the same thing: "12 new, 3 changed, 1 retired, 2 errors". A file with any error imports nothing.
+
+- **Create:** a slug the database doesn't have becomes a new pack (`packs`, `pack_locales`) with all its cards and translations.
+- **An existing slug** is refused unless the import is an update (`--update`, or the admin's "Обнови съществуващо тесте").
+- **Update: the file wins.** The pack's own fields are overwritten: `name` and `description` per locale (`pack_locales` rows for locales the file doesn't have are deleted), `nsfw` and `sort_order`.
+  Cards are matched by `id` against `import_id`. New ids are added. A matched card takes the file's text, translations (missing locales deleted), `draw`, `nsfw` and `pick`, and every card listed in the file ends up active, including cards retired earlier by an import or by hand.
+  Imported cards (with an `import_id`) missing from the file are **retired** (`active = false`), never deleted, because history refers to them. Cards made in the admin (no `import_id`) are left alone.
+- **A card's type can't change:** an id that is a prompt in the database and a response in the file is an error.
+- **Plain-string cards don't duplicate on update:** a card without an id whose Bulgarian text matches a card of the same type in the same pack (`cardMatchKey`) counts as unchanged and keeps that card's text and translations; if that card was retired it is reactivated. Each stored card matches once, active and imported cards first. Otherwise the card is added with the next free `p<n>` / `r<n>`, skipping every id the pack has ever used, retired cards included.
+- **Comparing** uses normalized text on both sides, so a row typed with double spaces doesn't count as changed.
+- **Duplicates:** a card the import adds or rewrites whose text matches an active card in any pack, in the same locale (`cardMatchKey`), is a warning, not an error, since a pack may repeat a card on purpose. Two such cards within the file are warned about too.
+- **After an import** that changed something, the admin reloads the catalog and running games get `refreshCards`. The CLI calls `POST /api/cards/reload` when `CARD_RELOAD_URL` and `CARD_RELOAD_TOKEN` are set, and otherwise prints a reminder.
+
+**Exporting** (`exportPack`) writes a pack's active cards in the latest format. Retired cards are left out, because listing them would reactivate them on the next import. `draw` is written when not 0, `nsfw` only when it differs from the pack's. A card without an `import_id` (made in the admin, or seeded before ids existed) gets `c<id>` (its `cards.id`), or `c<id>-2`, `-3`… if another card of the pack already has that id, and **the export saves it to `cards.import_id`**, so importing the exported file with update matches the same cards. Exporting and re-importing a pack with update reports 0 changes.
+
+**Where it is used:**
+
+- **CLI**, against `DATABASE_URL` (runs pending migrations first; paths are relative to where you typed the command):
+  `pnpm --filter @balgarshtina/server cards:import <file> [--update] [--dry-run]` prints the summary, errors, warnings and every new, changed and retired card, and exits 1 on errors or an existing slug without `--update`.
+  `pnpm --filter @balgarshtina/server cards:export <slug> [--out <file>]` writes to stdout or the file; `$schema` is set from `CARD_RELOAD_URL`'s origin when it is set.
+- **Admin:** "Импорт на тесте" and "Експорт" (see the AdminJS notes below).
+- **Seeder:** `db:seed` imports every `src/db/seed/packs/*.pack.json` whose slug is missing, in file name order (create only, never update, so admin edits survive a rerun). A broken file stops it before anything is written. `base.pack.json` (`Основно тесте`, 30 prompts and 106 responses) was converted once from the old cards-server list; its ids come from the old card numbers (`p256`, `r1024`). A database seeded before then has no `import_id` on `base`, so its first export assigns `c<id>` ids instead.
+  To seed Neon, run the same command with `DATABASE_URL` set to the Neon URL.
 
 ## Player suggestions
 
@@ -221,6 +251,8 @@ Code: `apps/server/src/admin/` (`index.ts` registers it, `resources.ts` holds th
 - **Packs** with cards cannot be deleted (the foreign key is `RESTRICT`); the admin gets a message to deactivate cards instead. Bulk delete is off for packs.
 - **Card requests** open filtered to `pending`, oldest first. New and edit are off; Approve and Reject are record actions with a custom form (`ReviewCardRequest.tsx`), available only while the row is `pending`.
 - **Admin users:** `password_hash` is hidden; a virtual `password` field is hashed with argon2 on save (at least 12 characters; empty on edit keeps the old one). Emails are lower-cased. An admin cannot delete their own account; bulk delete is off.
+- The **"Импорт на тесте"** page (`PackImport.tsx`, handler `packImportHandler`): upload a file (read in the browser) or paste it, tick "Обнови съществуващо тесте" to allow an update, "Провери" posts it as a dry run and shows the summary, errors, warnings and the new, changed and retired cards. "Импортирай" is enabled only after a clean dry run of the same text and option, and posts it again with `confirm`; the import plans again in its own transaction. Pages post to `/admin/api/pages/:pageName`, whose body limit is raised to about 4 MB (Fastify's default is 1 MiB) so a 2 MB file fits after JSON escaping.
+- **"Експорт"** is a record action on packs (`PackExport.tsx`): it posts, gets the file back and downloads `<slug>.pack.json`. The browser sends `$schema` (its own origin + `/pack.schema.json`), since the server doesn't know its public URL. Cards show `import_id` read-only ("id във файла") and can be filtered by it.
 - The **"Игри на живо"** page (`LiveRooms.tsx`, also shown on the dashboard) reads `RoomManager` directly (same process) and refreshes every 10 seconds: code, phase, players (online, host, score) and time without a connection, with close-room and kick buttons.
   Kicking uses the reducer's `kick` with `by: byAdmin`, so it goes through the room's queue like any action.
 - UI copy is Bulgarian where we set it (menu, labels, our forms and messages); AdminJS's built-in chrome (List, Filter, Save…) stays English.
@@ -228,8 +260,3 @@ Code: `apps/server/src/admin/` (`index.ts` registers it, `resources.ts` holds th
 - AdminJS is ESM-only: the server package is `"type": "module"`. tsdown keeps AdminJS external (loaded from `node_modules`), so bundling the server does not touch it.
 - AdminJS 7 runs its own React 18 in the browser; the components are type-checked with `@types/react` 18 by their own `tsconfig.json` (the server's `tsc` skips them).
   `pnpm-workspace.yaml` pins the `@tiptap/extension-*` packages to 2.1.13: `@adminjs/design-system` pins `@tiptap/core` 2.1.13, and newer extensions fail to import against it.
-- **Bulk import:** `pnpm --filter @balgarshtina/server db:seed` runs migrations, then inserts the pack `base` (`Основно тесте`) from `src/db/seed/legacy-cards.json` in one transaction. Use the admin for editing afterwards.
-  If a pack with that slug already exists the seeder changes nothing, so it is safe to rerun and never overwrites admin edits.
-  The JSON keeps the format of the old cards-server (`questionCards` with `value`/`words`, `playerCards` with `value`) plus an optional `nsfw` flag; `db/seed/legacy-cards.ts` converts it:
-  `words` becomes `pick`, long blanks become `___`, and a question with no blank gets ` ___` after it (`Какво ме поддържа във форма? ___`). Response text is kept exactly as written.
-  To seed Neon, run the same command with `DATABASE_URL` set to the Neon URL.

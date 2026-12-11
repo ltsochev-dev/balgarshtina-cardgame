@@ -77,7 +77,7 @@ manager.kick(code, playerId); // admin: a `kick` with `by: byAdmin`, through the
 ## Cards in memory
 
 `cards/catalog.ts` loads all active cards from Postgres when the server starts. Dealing a card never touches the database.
-When an admin creates, edits or deletes a card, pack or translation, or approves a suggestion, AdminJS's `after` hooks reload the catalog directly (same process). `POST /api/cards/reload` does the same for changes made outside AdminJS.
+When an admin creates, edits or deletes a card, pack or translation, approves a suggestion or imports a pack file, the admin reloads the catalog directly (same process). `POST /api/cards/reload` does the same for changes made outside AdminJS (the `cards:import` CLI calls it when `CARD_RELOAD_URL` is set).
 Each reload is followed by `RoomManager.refreshCards()`: every room with a running game takes a fresh pool for its settings through its queue and applies `refreshCards` (see game-rules.md), and players get a new snapshot. Lobbies need nothing; they take the pool at `startGame`.
 
 `CardCatalog` implements the rooms' `CardSource` port. For each locale it keeps the cards that have text in that locale (Bulgarian is `cards.text`, others come from `card_locales`, with no fallback).

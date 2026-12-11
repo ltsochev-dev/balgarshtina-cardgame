@@ -96,6 +96,7 @@ docker run --rm -p 3000:3000 -e DATABASE_URL=… balgarshtina      # against the
   tsdown also copies `src/admin/components` to `dist/components`: AdminJS checks that each component file exists even when the bundle is prebuilt.
 - `/admin` is served only when `ADMIN_COOKIE_SECRET` (32+ characters, e.g. `openssl rand -base64 48`) is set; without it the server logs that the admin is off.
 - `POST /api/cards/reload` is served only when `CARD_RELOAD_TOKEN` (32+ characters) is set. Call it after changing cards outside AdminJS; see protocol.md.
+- Pack files are imported into production from a checkout (the image has no `src/`): `DATABASE_URL=<neon url> CARD_RELOAD_URL=https://<host>/api/cards/reload CARD_RELOAD_TOKEN=… pnpm --filter @balgarshtina/server cards:import office.pack.json --update --dry-run`, then again without `--dry-run`. Or use "Импорт на тесте" in the admin. See [data-model.md](data-model.md#pack-files).
 - Migrations run at startup: `buildApp` opens the pool and applies pending migrations with Drizzle's built-in migrator (`src/db/migrate.ts`) before rooms are restored and before the server listens. If they fail, the process exits and the pod restarts. tsdown copies `src/db/migrations` to `dist/migrations`, so the image needs no drizzle-kit.
 - The image sets `WEB_DIST_DIR=/app/web`; the default, `../../web/dist` from the bundle, only matches the repo layout. Without an `index.html` there the server logs it and serves only the API.
 - Healthcheck route: `GET /healthz`.
