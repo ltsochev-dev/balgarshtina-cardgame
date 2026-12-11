@@ -6,7 +6,8 @@ import { PlayersList } from '@/components/PlayersList';
 import { RoomHeader } from '@/components/RoomHeader';
 import { plural } from '@/lib/messages';
 import { cn } from '@/lib/utils';
-import { GameOverView } from './game/GameOverView';
+import { GameOverModal } from './game/GameOverModal';
+import { GameOverView, useResultsModal } from './game/GameOverView';
 import { JudgingView } from './game/JudgingView';
 import { SubmittingView } from './game/SubmittingView';
 
@@ -55,11 +56,18 @@ function AvatarStrip({ view }: { view: PlayerView }) {
 function sceneKey(view: PlayerView): string {
   const round = view.round?.number ?? 0;
   if (view.phase === 'judging' || view.phase === 'roundResult') return `judging-${round}`;
+  if (view.phase === 'gameOver' && view.round?.winner) return `judging-${round}`;
   return `${view.phase}-${round}`;
 }
 
 export function GameScreen({ code, view }: { code: string; view: PlayerView }) {
   const round = view.round;
+  const results = useResultsModal(view);
+  const showResults = () => results.setOpen(true);
+  const tableShowsLastRound =
+    view.phase === 'judging' ||
+    view.phase === 'roundResult' ||
+    (view.phase === 'gameOver' && round?.winner);
   const info = round ? (
     <>
       Рунд <strong className="text-foreground">{round.number}</strong>
@@ -94,14 +102,24 @@ export function GameScreen({ code, view }: { code: string; view: PlayerView }) {
               {view.phase === 'submitting' && round && (
                 <SubmittingView key={round.number} view={view} round={round} />
               )}
-              {(view.phase === 'judging' || view.phase === 'roundResult') && round && (
-                <JudgingView key={round.number} view={view} round={round} />
+              {tableShowsLastRound && round && (
+                <JudgingView
+                  key={round.number}
+                  view={view}
+                  round={round}
+                  onShowResults={showResults}
+                />
               )}
-              {view.phase === 'gameOver' && <GameOverView view={view} />}
+              {view.phase === 'gameOver' && !round?.winner && (
+                <GameOverView view={view} onShowResults={showResults} />
+              )}
             </motion.div>
           </AnimatePresence>
         </main>
       </div>
+      {view.phase === 'gameOver' && (
+        <GameOverModal view={view} open={results.open} onOpenChange={results.setOpen} />
+      )}
     </div>
   );
 }

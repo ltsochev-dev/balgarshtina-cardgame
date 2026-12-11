@@ -156,6 +156,38 @@ export type RoundView = z.infer<typeof roundViewSchema>;
 export const gameOverReasonSchema = z.enum(['scoreLimit', 'promptsExhausted', 'notEnoughPlayers']);
 export type GameOverReason = z.infer<typeof gameOverReasonSchema>;
 
+export const awardKindSchema = z.enum(['streak', 'laughs', 'fire', 'boos', 'swaps', 'strictJudge']);
+export type AwardKind = z.infer<typeof awardKindSchema>;
+export const AWARD_KINDS = awardKindSchema.options;
+
+export const awardedPlayerSchema = z.object({ id: playerIdSchema, nickname: z.string() });
+export type AwardedPlayer = z.infer<typeof awardedPlayerSchema>;
+
+/** Ties share an award, so `players` can hold several; players who left keep their nickname. */
+export const awardSchema = z.object({
+  kind: awardKindSchema,
+  players: z.array(awardedPlayerSchema).min(1),
+  count: z.number().int().min(1),
+});
+export type Award = z.infer<typeof awardSchema>;
+
+export const cardOfTheGameSchema = z.object({
+  roundNumber: z.number().int().min(1),
+  prompt: promptCardSchema,
+  cards: z.array(responseCardSchema).min(1),
+  player: awardedPlayerSchema,
+  reactions: reactionCountsSchema,
+});
+export type CardOfTheGame = z.infer<typeof cardOfTheGameSchema>;
+
+export const gameOverViewSchema = z.object({
+  reason: gameOverReasonSchema,
+  winnerIds: z.array(playerIdSchema),
+  awards: z.array(awardSchema).max(4),
+  cardOfTheGame: cardOfTheGameSchema.nullable(),
+});
+export type GameOverView = z.infer<typeof gameOverViewSchema>;
+
 export const playerViewSchema = z.object({
   playerId: playerIdSchema,
   phase: phaseSchema,
@@ -163,9 +195,7 @@ export const playerViewSchema = z.object({
   players: z.array(playerSummarySchema),
   hand: z.array(responseCardSchema),
   round: roundViewSchema.nullable(),
-  gameOver: z
-    .object({ reason: gameOverReasonSchema, winnerIds: z.array(playerIdSchema) })
-    .nullable(),
+  gameOver: gameOverViewSchema.nullable(),
 });
 export type PlayerView = z.infer<typeof playerViewSchema>;
 

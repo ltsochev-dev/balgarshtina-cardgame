@@ -142,6 +142,26 @@ Validation is always: right phase, right role, the player is in this round, the 
 `GameState.log` records what game history needs: `startedAt` (from `startGame`, since game-core has no clock), every finished round (`number`, `judgeId`, `promptId`, each play's `playerId`, `cardIds` and reaction counts, `winnerId` or null, and `swaps`: who swapped their hand) and every player who left or was kicked mid-game with their score.
 A won round is recorded at the pick; any other round when it is thrown away (skip, judge left, game ended), so several rounds skipped in one action are all recorded. `viewFor` never includes the log. The Room saves it when the game reaches `gameOver` (see [data-model.md](data-model.md#game-history)).
 
+### Awards and the card of the game
+
+When the phase is `gameOver`, `viewFor` reads the log through `awardsFor(log)` (`awards.ts`, pure) and sends the result as `gameOver.awards` and `gameOver.cardOfTheGame`. The log itself stays out of the view.
+
+- **Applause** is 😂 + 🔥 + 💀. 👎 is a reaction but not applause.
+- **Awards**, in this order, only when earned, at most four (`MAX_AWARDS`); the first four earned are kept:
+
+  | Kind          | Title         | Earned by                                                                                                                      | Minimum |
+  | ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------- |
+  | `streak`      | Серия         | longest run of round wins. Rounds you judged and skipped rounds don't break it; a round someone else won while you played does | 2       |
+  | `laughs`      | Шегаджия      | most 😂 received over the game                                                                                                 | 1       |
+  | `fire`        | Огън          | most 🔥 received                                                                                                               | 1       |
+  | `boos`        | Най-освиркван | most 👎 received                                                                                                               | 1       |
+  | `swaps`       | Капризен      | most hand swaps                                                                                                                | 1       |
+  | `strictJudge` | Строг съдия   | most picks, as judge, of the card with the least applause in its round while another card got more                             | 1       |
+
+- **Ties share an award**: every tied player is listed, in the order they first appear in the log.
+- **Card of the game:** the winning play with the most applause, with its prompt and reaction counts; on a tie the earlier round. None when no winning card got any applause.
+- Players who left mid-game can still earn awards and the card of the game; the view names them from `log.departed`. If a card has since left the catalog, the card of the game is left out.
+
 ## Timeouts (MVP: none)
 
 There are no turn timers in the MVP; it's a game among friends. Games can't get stuck because of:
@@ -211,5 +231,4 @@ Example: hand 6, draw 1, play 2, leaving 5; the end-of-round refill brings it ba
 
 ## Possible game mode later
 
-A "voting" mode with no judge: everyone plays a card, everyone votes for a card that isn't theirs, and the most votes wins. Only the `judging` phase would differ.
-Players who aren't the judge could also send emoji reactions while cards flip. These wouldn't affect scores.
+A "voting" mode with no judge: everyone plays a card, everyone votes for a card that isn't theirs, and the most votes wins. Only the `judging` phase would differ (specced in [roadmap.md](roadmap.md#4-everyone-votes-mode)).

@@ -7,7 +7,7 @@ The other docs describe only what exists: when a feature ships, move its rules i
 | --- | ------------------------------ | --------------------------------------------------------------------------------------- | --------------------- | ------- |
 | 1   | Swap your hand for a point     | game-core, protocol, web                                                                |                       | ✅ Done |
 | 2   | Reactions (😂 🔥 💀 👎)        | game-core, protocol, web                                                                |                       | ✅ Done |
-| 3   | Game over screen with confetti | game-core (awards), protocol, web                                                       | 1, 2                  |         |
+| 3   | Game over screen with confetti | game-core (awards), protocol, web                                                       | 1, 2                  | ✅ Done |
 | 4   | "Everyone votes" mode          | game-core, protocol, web, history schema, admin card stats                              | 2                     |         |
 | 5   | Spectator and TV view          | game-core (public view), server (Room, gateway), web                                    | 4                     |         |
 | 6   | Pack file format and importer  | protocol (schema), server (importer, CLI, seeder), admin (import, export), cards schema | can be built any time |         |
@@ -23,24 +23,9 @@ Done. The rules are in [game-rules.md](game-rules.md#swapping-your-hand), the vi
 
 Done. The rules are in [game-rules.md](game-rules.md#reactions), the view in [protocol.md](protocol.md#what-playerview-contains), the UI in [ui.md](ui.md#animations), the reasons in [decisions.md](decisions.md) (#93–#95). Feature 3's awards read `RoundRecord.swaps` and `PlayRecord.reactions` from the log.
 
-## 3. Game over screen with confetti
+## 3. Game over screen with confetti ✅
 
-Today game over is a trophy and a score list. Make it a moment: a full-screen modal with confetti, the winner up front, a podium, and a few awards so even the losers get a title.
-
-- **Modal:** opens over the table when the phase becomes `gameOver`. The final round stays visible behind it; the modal can be closed to look at it and reopened with a "Резултати" button.
-- **Winner:** big avatar with a crown and the score. Ties show every winner side by side. Your own screen says "Ти печелиш!" when you won.
-- **Podium:** top three on steps (1st in the middle), the rest listed below, one row after another (the existing stagger).
-- **Confetti:** `canvas-confetti` (a few kB, draws on its own canvas, so the DOM table is untouched). A big burst for everyone when the modal opens; winners get a second burst in the accent colours. Nothing with `prefers-reduced-motion`. Also a small burst on the round winner's own screen when they win a round.
-- **Card of the game:** the winning submission (with its prompt) that got the most reactions, shown as a filled prompt card.
-- **Awards** (shown only when someone earned them, at most four, each with the player and a number):
-  - "Серия": longest run of round wins in a row
-  - "Шегаджия": most 😂 received
-  - "Огън": most 🔥 received
-  - "Най-освиркван": most 👎 received
-  - "Капризен": most hand swaps
-  - "Строг съдия": as judge, picked the card with the fewest reactions (judge mode only)
-- **Where they come from:** `awardsFor(log)` in `game-core`, pure and unit-tested, computed by `viewFor` when the phase is `gameOver` and sent as `gameOver.awards` and `gameOver.cardOfTheGame`. The log itself stays out of the view.
-- **Buttons:** "Играй пак" (host), "Към началото"; non-hosts see "Чакаме домакина…".
+Done. The awards and card of the game are in [game-rules.md](game-rules.md#awards-and-the-card-of-the-game), the view in [protocol.md](protocol.md#what-playerview-contains), the modal and confetti in [ui.md](ui.md#animations), the reasons in [decisions.md](decisions.md) (#97–#101). Vote mode (feature 4) should treat a voted round's winners like a judge's pick in `awardsFor`; "Строг съдия" stays judge mode only.
 
 ## 4. "Everyone votes" mode
 
@@ -96,8 +81,16 @@ One versioned JSON format for packs, read by every way cards come in: the seeder
     "sortOrder": 10
   },
   "prompts": [
-    { "id": "p1", "text": { "bg": "Шефът ми каза, че повишението зависи от ___." } },
-    { "id": "p2", "text": { "bg": "___ + ___ = годишна оценка." }, "draw": 1, "nsfw": true }
+    {
+      "id": "p1",
+      "text": { "bg": "Шефът ми каза, че повишението зависи от ___." }
+    },
+    {
+      "id": "p2",
+      "text": { "bg": "___ + ___ = годишна оценка." },
+      "draw": 1,
+      "nsfw": true
+    }
   ],
   "responses": [
     { "id": "r1", "text": { "bg": "Кафемашината на третия етаж" } },

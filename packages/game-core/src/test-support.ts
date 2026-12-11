@@ -198,10 +198,15 @@ export function expectViewIsSafe(state: GameState, viewerId: PlayerId): void {
   const json = JSON.stringify(view);
   const responseText = (id: CardId) => state.cards.responses[id]?.text ?? id;
   const promptText = (id: CardId) => state.cards.prompts[id]?.text ?? id;
+  const cardOfTheGame = view.gameOver?.cardOfTheGame;
+  const shownAtGameOver = new Set([
+    ...(cardOfTheGame?.cards.map((card) => card.id) ?? []),
+    ...(cardOfTheGame ? [cardOfTheGame.prompt.id] : []),
+  ]);
   const hidden: string[] = [
     ...state.players.filter((p) => p.id !== viewerId).flatMap((p) => p.hand),
     ...state.responseDeck,
-    ...state.responseDiscard,
+    ...state.responseDiscard.filter((id) => !shownAtGameOver.has(id)),
   ];
   const round = state.round;
   if (round && !round.winner) {
@@ -211,7 +216,9 @@ export function expectViewIsSafe(state: GameState, viewerId: PlayerId): void {
         .flatMap((s) => s.cardIds),
     );
   }
-  const hiddenPrompts = [...state.promptDeck, ...state.promptDiscard];
+  const hiddenPrompts = [...state.promptDeck, ...state.promptDiscard].filter(
+    (id) => !shownAtGameOver.has(id),
+  );
   const leaked = [
     ...hidden.filter((id) => json.includes(responseText(id)) || json.includes(`"${id}"`)),
     ...hiddenPrompts.filter((id) => json.includes(promptText(id)) || json.includes(`"${id}"`)),

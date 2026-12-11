@@ -50,8 +50,7 @@ The mockups' logic (fan positions, flip, which button is enabled) shows how the 
 
 ## Rendering: DOM, not canvas or WebGL
 
-Text-heavy cards, few elements, responsive layout, forms and accessibility all favour the DOM. Effects can be added as a small canvas layer
-(for example `canvas-confetti` when a round is won).
+Text-heavy cards, few elements, responsive layout, forms and accessibility all favour the DOM. Effects are a separate canvas layer: confetti is `canvas-confetti` (`lib/confetti.ts`), which draws on its own full-screen canvas above everything.
 
 ## Animations
 
@@ -68,7 +67,9 @@ Text-heavy cards, few elements, responsive layout, forms and accessibility all f
 - **Hand swap:** "Смени картите (−1 т.)" sits above the hand in `submitting`, asks for confirmation, and is disabled with the reason ("нямаш точки", "вече смени") when it can't be used (`lib/hand-swap.ts`). When a snapshot brings a hand that shares no card with the last one, `Hand` keeps copies of the old cards (without `layoutId`, so the shared-element throw is untouched) and flies them off to the right, then the new hand is dealt in. Players who swapped get a small ↻ mark in the player list, and everyone gets a toast.
 - **Reactions** (`components/ReactionBar.tsx`): a bar under every revealed card in judging and the round result. Your own reactions are highlighted; on your own card the counts show but can't be clicked. A count pops when it changes, and when someone else adds a reaction its emoji floats up from the card (`reactionsAddedByOthers` in `lib/reactions.ts`; nothing floats with reduced motion). On phones only the non-zero counts show, and a small "+" opens the full bar, to keep the two-column grid tidy.
 - **Round winner:** the winning submission lifts and grows a little, the others fade to 55%, and the tag under each card fades in.
-- **Phase changes:** `GameScreen` cross-fades between submitting, judging (with the round result) and game over with `AnimatePresence mode="wait"`; game over pops the trophy and lists the scores one row after another.
+- **Phase changes:** `GameScreen` cross-fades between submitting and judging (with the round result) with `AnimatePresence mode="wait"`. When the game ends on a picked round, the table stays as it is (same scene key) and the game over modal opens over it.
+- **Game over modal** (`screens/game/GameOverModal.tsx`, opened by `useResultsModal` in `GameOverView.tsx`): full screen on phones, a centred panel on desktop. It opens at once on a screen that loads a finished game, and 1.6 s after the final pick when the game ends live, so the last winner can be seen first. It holds the title ("Ти печелиш!", "Мария печели!", "Равенство!"), the winners' big avatars with a crown and their score, a podium (`podium` in `lib/game-over.ts`: 1st in the middle, steps rising one after another, tied scores share a place) with everyone else listed below, the card of the game as a filled prompt card with its reactions, and up to four award tiles. Buttons: "Играй пак" (host) or "Чакаме домакина…", and "Към началото". Closing it shows the final round's table (reactions can no longer be clicked) with a "Резултати" button that reopens it. If the game ended without a picked round, the table shows a trophy and the title instead.
+- **Confetti:** a big burst for everyone the first time the modal opens in a game, and a second one from both sides in the accent colours on the winners' screens. A small burst on your own screen when you win a round. `disableForReducedMotion` turns all of it off with `prefers-reduced-motion`.
 - **Tapping** to select and play is the main interaction on phones; dragging is optional and not built.
 - **No sounds or vibration** for now.
 
@@ -90,4 +91,4 @@ A room link without a stored seat shows the join form (room info from `GET /api/
 **Local storage:** `balgarshtina.sessions` maps a room code to `{ playerId, playerToken, savedAt, pendingSettings? }` (newest 20 kept);
 `balgarshtina.nickname` pre-fills the name field. Close codes 4001–4005 forget the seat (4000 offers "Играй тук" instead); any other close reconnects with backoff (0.3 s → 8 s), and again at once when the tab becomes visible or the network returns.
 
-**Not done yet:** sounds and vibration, undoing a played card (the protocol has no action for it), English UI. Planned screens (hand swap, reactions, game over modal, voting, TV view) are specced in [roadmap.md](roadmap.md).
+**Not done yet:** sounds and vibration, undoing a played card (the protocol has no action for it), English UI. Planned screens (voting, TV view) are specced in [roadmap.md](roadmap.md).

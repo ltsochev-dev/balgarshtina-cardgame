@@ -1,5 +1,7 @@
 import type {
+  AwardedPlayer,
   CardId,
+  GameOverView,
   PlayerId,
   PlayerSummary,
   PlayerView,
@@ -7,11 +9,12 @@ import type {
   RoundView,
   SubmissionView,
 } from '@balgarshtina/protocol';
+import { awardsFor } from './awards';
 import { copySettings } from './game';
 import { findPlayer } from './players';
 import { reactionsView } from './reactions';
 import { currentPrompt } from './round';
-import type { GameState, PlayerState, RoundState, Submission } from './types';
+import type { GameOver, GameState, PlayerState, RoundState, Submission } from './types';
 
 function responseCards(game: GameState, cardIds: readonly CardId[]): ResponseCard[] {
   return cardIds.flatMap((id) => {
@@ -73,6 +76,39 @@ function roundView(game: GameState, round: RoundState, playerId: PlayerId): Roun
   };
 }
 
+function awardedPlayer(game: GameState, playerId: PlayerId): AwardedPlayer | null {
+  const player =
+    game.players.find((p) => p.id === playerId) ?? game.log.departed.find((p) => p.id === playerId);
+  return player ? { id: player.id, nickname: player.nickname } : null;
+}
+
+function gameOverView(game: GameState, gameOver: GameOver): GameOverView {
+  const earned = awardsFor(game.log);
+  const awards = earned.awards.flatMap(({ kind, playerIds, count }) => {
+    const players = playerIds.flatMap((id) => awardedPlayer(game, id) ?? []);
+    return players.length > 0 ? [{ kind, players, count }] : [];
+  });
+  const best = earned.cardOfTheGame;
+  const prompt = best ? game.cards.prompts[best.promptId] : undefined;
+  const player = best ? awardedPlayer(game, best.playerId) : null;
+  const cards = best ? responseCards(game, best.cardIds) : [];
+  return {
+    reason: gameOver.reason,
+    winnerIds: [...gameOver.winnerIds],
+    awards,
+    cardOfTheGame:
+      best && prompt && player && cards.length === best.cardIds.length
+        ? {
+            roundNumber: best.roundNumber,
+            prompt: { ...prompt },
+            cards,
+            player,
+            reactions: { ...best.reactions },
+          }
+        : null,
+  };
+}
+
 export function viewFor(game: GameState, playerId: PlayerId): PlayerView {
   const me = findPlayer(game, playerId);
   return {
@@ -82,8 +118,6 @@ export function viewFor(game: GameState, playerId: PlayerId): PlayerView {
     players: game.players.map((player) => summarize(game, player)),
     hand: me ? responseCards(game, me.hand) : [],
     round: game.round ? roundView(game, game.round, playerId) : null,
-    gameOver: game.gameOver
-      ? { reason: game.gameOver.reason, winnerIds: [...game.gameOver.winnerIds] }
-      : null,
+    gameOver: game.gameOver ? gameOverView(game, game.gameOver) : null,
   };
 }

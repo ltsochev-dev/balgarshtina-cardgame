@@ -6,14 +6,16 @@ import type {
   SubmissionView,
 } from '@balgarshtina/protocol';
 import { AnimatePresence, motion } from 'motion/react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CardBack, PromptCard, ResponseFace } from '@/components/Cards';
 import { ReactionBar } from '@/components/ReactionBar';
 import { Button } from '@/components/ui/button';
 import { sendAction } from '@/game/store';
 import { CARD_SPRING, FLIP_SPRING, STACK_SHIFT, stackPose } from '@/lib/card-motion';
+import { celebrateRoundWin } from '@/lib/confetti';
 import { me, nicknameOf } from '@/lib/players';
 import { cn } from '@/lib/utils';
+import { ResultsButton } from './GameOverView';
 import { ActionBar, PhaseBody, RoundHeading } from './RoundHeading';
 
 const FAN_OUT_DELAY = 0.35;
@@ -84,6 +86,7 @@ function SubmissionCard({
   dimmed,
   mine,
   interactive,
+  canReact,
 }: {
   submission: SubmissionView;
   view: PlayerView;
@@ -94,6 +97,7 @@ function SubmissionCard({
   dimmed: boolean;
   mine: boolean;
   interactive: boolean;
+  canReact: boolean;
 }) {
   const cards = submission.cards ?? [];
   const layers = Math.max(1, submission.revealed ? cards.length : pick);
@@ -162,7 +166,7 @@ function SubmissionCard({
         <ReactionBar
           submissionId={submission.id}
           reactions={submission.reactions}
-          canReact={!mine}
+          canReact={canReact}
         />
       )}
     </div>
@@ -197,8 +201,26 @@ function NextRoundButton({ autoAdvance }: { autoAdvance: boolean }) {
   );
 }
 
-export function JudgingView({ view, round }: { view: PlayerView; round: RoundView }) {
+function useRoundWinConfetti(winnerId: string | null, myId: string): void {
+  const previous = useRef(winnerId);
+  useEffect(() => {
+    if (previous.current === null && winnerId === myId) celebrateRoundWin();
+    previous.current = winnerId;
+  }, [winnerId, myId]);
+}
+
+export function JudgingView({
+  view,
+  round,
+  onShowResults,
+}: {
+  view: PlayerView;
+  round: RoundView;
+  onShowResults: () => void;
+}) {
   const [chosen, setChosen] = useState<SubmissionId | null>(null);
+  const gameOver = view.phase === 'gameOver';
+  useRoundWinConfetti(round.winner?.playerId ?? null, view.playerId);
   const isJudge = round.judgeId === view.playerId;
   const judging = view.phase === 'judging';
   const submissions = round.submissions;
@@ -264,6 +286,7 @@ export function JudgingView({ view, round }: { view: PlayerView; round: RoundVie
                 selected={isJudge && judging && chosen === submission.id}
                 won={winner?.submissionId === submission.id}
                 mine={mine}
+                canReact={!mine && !gameOver}
                 interactive={isJudge && judging && (!submission.revealed || allRevealed)}
                 onClick={() => onCardClick(submission)}
               />
@@ -286,8 +309,9 @@ export function JudgingView({ view, round }: { view: PlayerView; round: RoundVie
                 : 'Тази карта печели'}
           </Button>
         )}
-        {!judging && canAdvance && <NextRoundButton autoAdvance={isJudge} />}
-        {!judging && !canAdvance && (
+        {gameOver && <ResultsButton onClick={onShowResults} />}
+        {!judging && !gameOver && canAdvance && <NextRoundButton autoAdvance={isJudge} />}
+        {!judging && !gameOver && !canAdvance && (
           <p className="m-0 text-sm text-muted">Чакаме {judgeName} да пусне следващия рунд.</p>
         )}
       </ActionBar>

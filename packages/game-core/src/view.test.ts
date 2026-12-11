@@ -98,7 +98,7 @@ describe('viewFor', () => {
   it('reports the game over reason and winners', () => {
     const view = viewFor(winRound(started(3, { pool, settings: { scoreLimit: 1 } }), 'p1'), 'p2');
     expect(view.phase).toBe('gameOver');
-    expect(view.gameOver).toEqual({ reason: 'scoreLimit', winnerIds: ['p1'] });
+    expect(view.gameOver).toMatchObject({ reason: 'scoreLimit', winnerIds: ['p1'] });
   });
 
   it('returns copies that cannot change the state', () => {

@@ -137,9 +137,32 @@ describe('playerViewSchema', () => {
       ...samplePlayerView,
       phase: 'gameOver',
       round: null,
-      gameOver: { reason: 'scoreLimit', winnerIds: ['p1'] },
+      gameOver: {
+        reason: 'scoreLimit',
+        winnerIds: ['p1'],
+        awards: [{ kind: 'laughs', players: [{ id: 'p1', nickname: 'Иван' }], count: 3 }],
+        cardOfTheGame: {
+          roundNumber: 2,
+          prompt: { id: 'q1', text: 'Най-хубавото на лятото: ___.', pick: 1, draw: 0 },
+          cards: [{ id: 'r9', text: 'Ракия' }],
+          player: { id: 'p1', nickname: 'Иван' },
+          reactions: { laugh: 3, fire: 1, skull: 0, down: 0 },
+        },
+      },
     };
-    expect(playerViewSchema.safeParse(view).success).toBe(true);
+    expect(playerViewSchema.parse(view)).toEqual(view);
+  });
+
+  it('rejects an award nobody earned, and more than four awards', () => {
+    const gameOver = { reason: 'scoreLimit', winnerIds: ['p1'], cardOfTheGame: null } as const;
+    const award = { kind: 'fire', players: [{ id: 'p1', nickname: 'Иван' }], count: 1 } as const;
+    const withAwards = (awards: unknown[]) =>
+      playerViewSchema.safeParse({ ...samplePlayerView, gameOver: { ...gameOver, awards } })
+        .success;
+    expect(withAwards([award])).toBe(true);
+    expect(withAwards([{ ...award, players: [] }])).toBe(false);
+    expect(withAwards([{ ...award, count: 0 }])).toBe(false);
+    expect(withAwards([award, award, award, award, award])).toBe(false);
   });
 
   it('rejects an unknown phase', () => {

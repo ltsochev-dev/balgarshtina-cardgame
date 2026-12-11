@@ -1,4 +1,12 @@
 export { byAdmin, byPlayer, byTimer } from './actor';
+export {
+  applause,
+  awardsFor,
+  type CardOfTheGameRecord,
+  type EarnedAward,
+  type GameAwards,
+  MAX_AWARDS,
+} from './awards';
 export { extraDraw } from './decks';
 export { type CreateGameOptions, copySettings, createGame, emptyGameLog } from './game';
 export { apply } from './reducer';

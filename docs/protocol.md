@@ -99,5 +99,7 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
   - `submissions` is empty during `submitting`. From `judging` on, each is `{ id, revealed, cards?, reactions }`, with `cards` only once revealed. After the pick every submission has `cards` and its owner's `playerId`
   - `reactions`: `{ counts: { laugh, fire, skull, down }, mine: ReactionKind[] }`: anonymous counts, and which reactions you placed
   - `mySubmission`: the cards you played this round, or `null`, so you can still see them after they leave your hand
-- `gameOver`: `{ reason: 'scoreLimit' | 'promptsExhausted' | 'notEnoughPlayers', winnerIds }` or `null`
+- `gameOver`: `null`, or `{ reason: 'scoreLimit' | 'promptsExhausted' | 'notEnoughPlayers', winnerIds, awards, cardOfTheGame }`
+  - `awards`: at most four `{ kind, players: [{ id, nickname }], count }`, with `kind` one of `streak`, `laughs`, `fire`, `boos`, `swaps`, `strictJudge` (rules in [game-rules.md](game-rules.md#awards-and-the-card-of-the-game)). `players` has several entries on a tie, and carries nicknames because a player who left can still hold an award
+  - `cardOfTheGame`: `{ roundNumber, prompt, cards, player: { id, nickname }, reactions }` or `null`
 - **Never:** other players' hands, the draw piles, the RNG state, the text of unrevealed submissions, who played a submission before the pick, who placed a reaction

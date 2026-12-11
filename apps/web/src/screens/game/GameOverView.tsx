@@ -1,112 +1,99 @@
 import type { PlayerView } from '@balgarshtina/protocol';
 import { Trophy } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Avatar } from '@/components/Avatar';
-import { PromptCard } from '@/components/Cards';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { sendAction } from '@/game/store';
 import { CARD_SPRING } from '@/lib/card-motion';
-import { GAME_OVER_REASONS, plural } from '@/lib/messages';
-import { me, nicknameOf } from '@/lib/players';
-import { cn } from '@/lib/utils';
+import { celebrateGameOver, celebrateWinner } from '@/lib/confetti';
+import { gameOverTitle } from '@/lib/game-over';
+import { GAME_OVER_REASONS } from '@/lib/messages';
 import { ActionBar, PhaseBody } from './RoundHeading';
 
-function winnersTitle(view: PlayerView): string {
-  const winnerIds = view.gameOver?.winnerIds ?? [];
-  if (winnerIds.length === 1 && winnerIds[0] === view.playerId) return 'Ти печелиш играта!';
-  if (winnerIds.length === 1 && winnerIds[0])
-    return `${nicknameOf(view, winnerIds[0])} печели играта!`;
-  const names = winnerIds.map((id) => (id === view.playerId ? 'ти' : nicknameOf(view, id)));
-  return `Равенство: ${names.join(', ')}`;
+/** Long enough to see the last pick land before the results cover the table. */
+const FINAL_ROUND_PAUSE_MS = 1600;
+const WINNER_BURST_DELAY_MS = 450;
+
+export interface ResultsModal {
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }
 
-export function GameOverView({ view }: { view: PlayerView }) {
-  const amHost = me(view)?.isHost ?? false;
-  const host = view.players.find((player) => player.isHost);
-  const winnerIds = new Set(view.gameOver?.winnerIds ?? []);
-  const ranked = [...view.players].sort((a, b) => b.score - a.score);
-  const round = view.round;
-  const lastWin = round?.winner
-    ? round.submissions.find((submission) => submission.id === round.winner?.submissionId)
-    : undefined;
+/**
+ * Opens the results when the game ends: at once if the screen opened on a finished game,
+ * after a pause if the last round's winner was just picked. Confetti only on the first opening.
+ */
+export function useResultsModal(view: PlayerView): ResultsModal {
+  const over = view.phase === 'gameOver';
+  const endedLive = useRef(!over);
+  const [open, setOpen] = useState(over);
+  const celebrated = useRef(false);
+  const iWon = view.gameOver?.winnerIds.includes(view.playerId) ?? false;
+  const pickedLastRound = view.round !== null && view.round.winner !== null;
 
+  useEffect(() => {
+    if (!over) {
+      endedLive.current = true;
+      celebrated.current = false;
+      setOpen(false);
+      return;
+    }
+    if (!endedLive.current) return;
+    endedLive.current = false;
+    if (!pickedLastRound) {
+      setOpen(true);
+      return;
+    }
+    const timer = setTimeout(() => setOpen(true), FINAL_ROUND_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [over, pickedLastRound]);
+
+  useEffect(() => {
+    if (!open || celebrated.current) return;
+    celebrated.current = true;
+    celebrateGameOver();
+    if (!iWon) return;
+    const timer = setTimeout(celebrateWinner, WINNER_BURST_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [open, iWon]);
+
+  return { open, setOpen };
+}
+
+export function ResultsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button className="flex-1 md:flex-none" onClick={onClick}>
+      <Trophy className="size-4" />
+      Резултати
+    </Button>
+  );
+}
+
+export function GameOverView({
+  view,
+  onShowResults,
+}: {
+  view: PlayerView;
+  onShowResults: () => void;
+}) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PhaseBody>
-        <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4 md:gap-5 md:py-6">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <motion.div
-              initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
-              animate={{ scale: 1, rotate: 0, opacity: 1 }}
-              transition={{ ...CARD_SPRING, delay: 0.1 }}
-            >
-              <Trophy className="size-8 text-accent md:size-10" />
-            </motion.div>
-            <h1 className="m-0 font-display text-2xl font-bold md:text-3xl">
-              {winnersTitle(view)}
-            </h1>
-            {view.gameOver && (
-              <p className="m-0 text-muted">{GAME_OVER_REASONS[view.gameOver.reason]}</p>
-            )}
-          </div>
-
-          {round && lastWin?.cards && (
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-xs font-bold tracking-widest text-muted">
-                ПОБЕДНИЯТ ОТГОВОР
-              </span>
-              <PromptCard
-                prompt={round.prompt}
-                fills={lastWin.cards.map((card) => card.text)}
-                compact
-              />
-            </div>
+        <div className="m-auto flex flex-col items-center gap-2 px-4 py-6 text-center">
+          <motion.div
+            initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
+            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+            transition={{ ...CARD_SPRING, delay: 0.1 }}
+          >
+            <Trophy className="size-10 text-accent" />
+          </motion.div>
+          <h1 className="m-0 font-display text-2xl font-bold md:text-3xl">{gameOverTitle(view)}</h1>
+          {view.gameOver && (
+            <p className="m-0 text-muted">{GAME_OVER_REASONS[view.gameOver.reason]}</p>
           )}
-
-          <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-            {ranked.map((player, index) => {
-              const isMe = player.id === view.playerId;
-              return (
-                <motion.li
-                  key={player.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, delay: 0.15 + index * 0.05 }}
-                  className={cn(
-                    'flex items-center gap-3 rounded-2xl px-3 py-2.5',
-                    winnerIds.has(player.id)
-                      ? 'border border-accent/60 bg-raised'
-                      : isMe && 'bg-raised',
-                  )}
-                >
-                  <span className="w-6 text-center font-display font-bold text-muted">
-                    {index + 1}
-                  </span>
-                  <Avatar player={player} isMe={isMe} />
-                  <span className="flex-1 truncate font-semibold">
-                    {player.nickname}
-                    {isMe && <span className="font-normal text-muted"> (ти)</span>}
-                  </span>
-                  <span className="font-display text-lg font-bold">
-                    {plural(player.score, 'точка', 'точки')}
-                  </span>
-                </motion.li>
-              );
-            })}
-          </ol>
         </div>
       </PhaseBody>
       <ActionBar>
-        {amHost ? (
-          <Button className="w-full md:w-auto" onClick={() => sendAction({ type: 'playAgain' })}>
-            Играй пак
-          </Button>
-        ) : (
-          <p className="m-0 text-center text-muted">
-            Чакаме <strong className="text-foreground">{host?.nickname ?? 'домакина'}</strong> да
-            пусне нова игра.
-          </p>
-        )}
+        <ResultsButton onClick={onShowResults} />
       </ActionBar>
     </div>
   );
