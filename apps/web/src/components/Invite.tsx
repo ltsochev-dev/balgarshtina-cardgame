@@ -1,7 +1,7 @@
-import { Copy, Link2, Share2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Copy, Link2, Share2, Tv } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
-import { roomUrl } from '@/lib/router';
+import { roomAddress, roomUrl, tvPath } from '@/lib/router';
 import { toast } from '@/lib/toasts';
 
 async function copyLink(code: string): Promise<void> {
@@ -50,7 +50,20 @@ export function InvitePanel({ code }: { code: string }) {
             Сподели
           </Button>
         )}
+        <a
+          href={tvPath(code)}
+          target="_blank"
+          rel="noopener"
+          className={buttonVariants({ variant: 'outline', size: 'md' })}
+        >
+          <Tv className="size-4" />
+          Отвори на телевизор
+        </a>
       </div>
+      <p className="m-0 text-sm text-muted">
+        На телевизора отвори{' '}
+        <span className="font-semibold text-foreground">{roomAddress(code)}/tv</span>
+      </p>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 const SESSIONS_KEY = 'balgarshtina.sessions';
 const NICKNAME_KEY = 'balgarshtina.nickname';
+const PHRASES_MUTED_KEY = 'balgarshtina.phrasesMuted';
 export const MAX_STORED_SESSIONS = 20;
 
 const roomSessionSchema = z.object({
@@ -84,6 +85,22 @@ export function createLocalStore(storage: KeyValueStorage, now: () => number = D
     saveNickname(nickname: string): void {
       try {
         storage.setItem(NICKNAME_KEY, nickname);
+      } catch {}
+    },
+
+    /** Whether other players' quick phrases are hidden on this device. */
+    phrasesMuted(): boolean {
+      try {
+        return storage.getItem(PHRASES_MUTED_KEY) === '1';
+      } catch {
+        return false;
+      }
+    },
+
+    savePhrasesMuted(muted: boolean): void {
+      try {
+        if (muted) storage.setItem(PHRASES_MUTED_KEY, '1');
+        else storage.removeItem(PHRASES_MUTED_KEY);
       } catch {}
     },
   };

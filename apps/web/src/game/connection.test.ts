@@ -6,6 +6,7 @@ import {
   RoomConnection,
   type SocketLike,
   socketUrl,
+  watchSocketUrl,
 } from './connection';
 
 class FakeSocket implements SocketLike {
@@ -66,6 +67,20 @@ describe('RoomConnection', () => {
     expect(socketUrl({ protocol: 'http:', host: 'localhost:5173' }, 'KQZP', 't')).toBe(
       'ws://localhost:5173/ws?room=KQZP&token=t',
     );
+    expect(watchSocketUrl({ protocol: 'https:', host: 'example.bg' }, 'KQZP')).toBe(
+      'wss://example.bg/ws?room=KQZP&watch=1',
+    );
+  });
+
+  it('sends quick phrases with the same request ids as actions', () => {
+    const { connection, sockets } = setup();
+    connection.connect();
+    const socket = sockets[0] as FakeSocket;
+    expect(connection.sendPhrase('wow')).toBeNull();
+    socket.open();
+    expect(connection.send({ type: 'startGame' })).toBe('a1');
+    expect(connection.sendPhrase('wow')).toBe('a2');
+    expect(JSON.parse(socket.sent[1] ?? '')).toEqual({ t: 'phrase', id: 'a2', phraseId: 'wow' });
   });
 
   it('passes parsed server messages on and sends actions with request ids', () => {

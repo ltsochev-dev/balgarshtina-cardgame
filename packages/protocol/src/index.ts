@@ -8,6 +8,7 @@ export * from './game';
 export * from './http';
 export * from './nickname';
 export * from './pack-file';
+export * from './phrases';
 export * from './room';
 export * from './ws';
 

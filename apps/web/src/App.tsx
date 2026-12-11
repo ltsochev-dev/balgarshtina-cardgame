@@ -6,6 +6,7 @@ import { matchRoute, usePathname } from '@/lib/router';
 import { CreateScreen } from '@/screens/CreateScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { RoomScreen } from '@/screens/RoomScreen';
+import { TvScreen } from '@/screens/TvScreen';
 
 function CurrentScreen() {
   const route = matchRoute(usePathname());
@@ -16,6 +17,8 @@ function CurrentScreen() {
       return <CreateScreen />;
     case 'room':
       return <RoomScreen key={route.code} code={route.code} />;
+    case 'tv':
+      return <TvScreen key={route.code} code={route.code} />;
     case 'notFound':
       return <MessageScreen title="Няма такава страница" />;
   }

@@ -6,6 +6,7 @@ import {
   createGame,
   type GameAction,
   type GameState,
+  publicView,
   viewFor,
 } from '@balgarshtina/game-core';
 import {
@@ -16,9 +17,12 @@ import {
   encodeServerMessage,
   type GameEvent,
   type Locale,
+  MAX_WATCHERS,
+  PHRASE_COOLDOWN_MS,
   type Phase,
   type PlayerId,
   parseClientMessage,
+  type QuickPhrase,
   type RequestId,
   type RoomCode,
   type RoomInfoResponse,
@@ -42,6 +46,7 @@ export interface RoomSummary {
   locale: Locale;
   players: { id: PlayerId; nickname: string; score: number; online: boolean; isHost: boolean }[];
   connectedCount: number;
+  watcherCount: number;
   idleForMs: number;
 }
 
@@ -51,10 +56,13 @@ export interface CreatedRoom {
   playerToken: string;
 }
 
-export interface Connection {
-  readonly playerId: PlayerId;
+export interface WatcherConnection {
   receive(raw: string): Promise<void>;
   disconnect(): Promise<void>;
+}
+
+export interface Connection extends WatcherConnection {
+  readonly playerId: PlayerId;
 }
 
 const REACTIONS_PER_SECOND = 10;
@@ -66,12 +74,16 @@ const CLOSE_REASONS: Record<WsCloseCode, string> = {
   [WS_CLOSE.KICKED]: 'kicked',
   [WS_CLOSE.LEFT]: 'left',
   [WS_CLOSE.ROOM_CLOSED]: 'room closed',
+  [WS_CLOSE.TOO_MANY_WATCHERS]: 'too many watchers',
 };
 
 export class Room {
   private readonly sockets = new Map<PlayerId, RoomSocket>();
+  /** Watchers live only here, never in the game or the snapshot: after a restart the TV reconnects. */
+  private readonly watchers = new Set<RoomSocket>();
   private readonly tokenHashes: Map<string, PlayerId>;
   private readonly recentReactions = new Map<PlayerId, number[]>();
+  private readonly lastPhraseAt = new Map<PlayerId, number>();
   private readonly writer: SnapshotWriter;
   private readonly historyWriter: GameHistoryWriter;
   private queue: Promise<unknown> = Promise.resolve();
@@ -144,6 +156,10 @@ export class Room {
     return this.sockets.size;
   }
 
+  get watcherCount(): number {
+    return this.watchers.size;
+  }
+
   idleFor(now: number): number {
     return this.idleSince === null ? 0 : now - this.idleSince;
   }
@@ -170,6 +186,7 @@ export class Room {
         isHost: player.id === this.game.hostId,
       })),
       connectedCount: this.sockets.size,
+      watcherCount: this.watchers.size,
       idleForMs: this.idleFor(now),
     };
   }
@@ -231,10 +248,35 @@ export class Room {
       this.sockets.set(playerId, socket);
       this.idleSince = null;
       this.applyAndCommit(playerId, { type: 'playerConnected' });
+      this.send(playerId, { t: 'watchers', count: this.watchers.size });
       return {
         playerId,
         receive: (raw) => this.receive(playerId, socket, raw),
         disconnect: () => this.disconnect(playerId, socket),
+      };
+    });
+  }
+
+  /**
+   * Adds a watcher (the TV view): no token and no seat, it gets the public view after every change
+   * and the room's events, and can send nothing. A watcher doesn't keep the room from going idle.
+   */
+  watch(socket: RoomSocket): Promise<WatcherConnection | null> {
+    return this.enqueue((): WatcherConnection | null => {
+      if (this.closed) {
+        closeSocket(socket, WS_CLOSE.ROOM_CLOSED);
+        return null;
+      }
+      if (this.watchers.size >= MAX_WATCHERS) {
+        closeSocket(socket, WS_CLOSE.TOO_MANY_WATCHERS);
+        return null;
+      }
+      this.watchers.add(socket);
+      sendRaw(socket, this.encodedPublicState());
+      this.broadcast({ t: 'watchers', count: this.watchers.size });
+      return {
+        receive: (raw) => this.receiveFromWatcher(socket, raw),
+        disconnect: () => this.unwatch(socket),
       };
     });
   }
@@ -244,7 +286,9 @@ export class Room {
       if (this.closed) return;
       this.closed = true;
       for (const socket of this.sockets.values()) closeSocket(socket, WS_CLOSE.ROOM_CLOSED);
+      for (const socket of this.watchers) closeSocket(socket, WS_CLOSE.ROOM_CLOSED);
       this.sockets.clear();
+      this.watchers.clear();
       await Promise.all([this.writer.flush(), this.historyWriter.flush()]);
       await this.ctx.store.remove(this.code);
     });
@@ -268,6 +312,10 @@ export class Room {
         });
         return;
       }
+      if (parsed.message.t === 'phrase') {
+        this.sayPhrase(playerId, parsed.message.id, parsed.message.phraseId);
+        return;
+      }
       const { id, action } = parsed.message;
       try {
         this.perform(playerId, action, id);
@@ -276,6 +324,36 @@ export class Room {
         this.send(playerId, { t: 'error', id, code: 'INTERNAL' });
       }
     });
+  }
+
+  private receiveFromWatcher(socket: RoomSocket, raw: string): Promise<void> {
+    return this.enqueue(() => {
+      if (!this.watchers.has(socket)) return;
+      const parsed = parseClientMessage(raw);
+      const id = parsed.ok ? parsed.message.id : parsed.requestId;
+      const message: ServerMessage = { t: 'error', code: 'NOT_ALLOWED' };
+      sendRaw(socket, encodeServerMessage(id === undefined ? message : { ...message, id }));
+    });
+  }
+
+  private unwatch(socket: RoomSocket): Promise<void> {
+    return this.enqueue(() => {
+      if (!this.watchers.delete(socket)) return;
+      this.broadcast({ t: 'watchers', count: this.watchers.size });
+    });
+  }
+
+  /** Phrases change nothing in the game, so they skip game-core, the snapshot and the version. */
+  private sayPhrase(playerId: PlayerId, requestId: RequestId, phraseId: QuickPhrase): void {
+    const now = this.ctx.now();
+    const last = this.lastPhraseAt.get(playerId);
+    if (last !== undefined && now - last < PHRASE_COOLDOWN_MS) {
+      this.send(playerId, { t: 'error', id: requestId, code: 'RATE_LIMITED' });
+      return;
+    }
+    this.lastPhraseAt.set(playerId, now);
+    this.send(playerId, { t: 'ack', id: requestId });
+    this.broadcast({ t: 'event', event: { type: 'phrase', playerId, phraseId } });
   }
 
   private disconnect(playerId: PlayerId, socket: RoomSocket): Promise<void> {
@@ -346,7 +424,19 @@ export class Room {
         view: viewFor(this.game, playerId),
       });
     }
+    if (this.watchers.size > 0) {
+      const data = this.encodedPublicState();
+      for (const socket of this.watchers) sendRaw(socket, data);
+    }
     for (const event of events) this.broadcast({ t: 'event', event });
+  }
+
+  private encodedPublicState(): string {
+    return encodeServerMessage({
+      t: 'publicState',
+      version: this.version,
+      view: publicView(this.game),
+    });
   }
 
   private saveFinishedGame(): void {
@@ -361,6 +451,9 @@ export class Room {
     }
     for (const playerId of this.recentReactions.keys()) {
       if (!this.hasPlayer(playerId)) this.recentReactions.delete(playerId);
+    }
+    for (const playerId of this.lastPhraseAt.keys()) {
+      if (!this.hasPlayer(playerId)) this.lastPhraseAt.delete(playerId);
     }
     for (const [playerId, socket] of this.sockets) {
       if (this.hasPlayer(playerId)) continue;
@@ -378,6 +471,7 @@ export class Room {
   private broadcast(message: ServerMessage): void {
     const data = encodeServerMessage(message);
     for (const socket of this.sockets.values()) sendRaw(socket, data);
+    for (const socket of this.watchers) sendRaw(socket, data);
   }
 
   private send(playerId: PlayerId, message: ServerMessage): void {

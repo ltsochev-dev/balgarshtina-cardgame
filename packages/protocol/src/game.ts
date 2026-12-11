@@ -163,15 +163,20 @@ export const roundWinnerSchema = z.object({
 });
 export type RoundWinner = z.infer<typeof roundWinnerSchema>;
 
-export const roundViewSchema = z.object({
+/** What everyone at the table sees of a round, watchers included. */
+export const publicRoundViewSchema = z.object({
   number: z.number().int().min(1),
   judgeId: playerIdSchema.nullable(),
   prompt: promptCardSchema,
   submittedCount: z.number().int().min(0),
   submissions: z.array(submissionViewSchema),
-  mySubmission: z.array(responseCardSchema).nullable(),
   winners: z.array(roundWinnerSchema),
   voterIds: z.array(playerIdSchema),
+});
+export type PublicRoundView = z.infer<typeof publicRoundViewSchema>;
+
+export const roundViewSchema = publicRoundViewSchema.extend({
+  mySubmission: z.array(responseCardSchema).nullable(),
   myVote: submissionIdSchema.nullable(),
 });
 export type RoundView = z.infer<typeof roundViewSchema>;
@@ -211,14 +216,20 @@ export const gameOverViewSchema = z.object({
 });
 export type GameOverView = z.infer<typeof gameOverViewSchema>;
 
-export const playerViewSchema = z.object({
-  playerId: playerIdSchema,
+/** What a watcher (the TV view) sees: everything every player can see, and nothing of anyone's own. */
+export const publicViewSchema = z.object({
   phase: phaseSchema,
   settings: settingsSchema,
   players: z.array(playerSummarySchema),
+  round: publicRoundViewSchema.nullable(),
+  gameOver: gameOverViewSchema.nullable(),
+});
+export type PublicView = z.infer<typeof publicViewSchema>;
+
+export const playerViewSchema = publicViewSchema.extend({
+  playerId: playerIdSchema,
   hand: z.array(responseCardSchema),
   round: roundViewSchema.nullable(),
-  gameOver: gameOverViewSchema.nullable(),
 });
 export type PlayerView = z.infer<typeof playerViewSchema>;
 

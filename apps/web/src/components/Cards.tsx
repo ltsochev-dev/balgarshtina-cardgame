@@ -12,27 +12,36 @@ export function PromptCard({
   fills = [],
   className,
   compact = false,
+  tv = false,
 }: {
   prompt: Prompt;
   fills?: readonly string[];
   className?: string;
   compact?: boolean;
+  /** Sized for the TV's 1280×720 stage. */
+  tv?: boolean;
 }) {
   const parts = promptParts(prompt.text);
   return (
     <div
       className={cn(
         'flex shrink-0 flex-col justify-between gap-3 rounded-[18px] border border-edge bg-prompt shadow-[0_18px_40px_rgba(0,0,0,.5)]',
-        compact
-          ? 'min-h-28 w-full max-w-80 p-3.5 md:min-h-36 md:p-4'
-          : 'min-h-[clamp(8.5rem,26dvh,18.75rem)] w-[min(14rem,58vw)] p-4 md:w-60 md:p-5',
+        tv
+          ? 'min-h-52 w-[26rem] gap-5 p-6'
+          : compact
+            ? 'min-h-28 w-full max-w-80 p-3.5 md:min-h-36 md:p-4'
+            : 'min-h-[clamp(8.5rem,26dvh,18.75rem)] w-[min(14rem,58vw)] p-4 md:w-60 md:p-5',
         className,
       )}
     >
       <p
         className={cn(
           'm-0 font-extrabold leading-snug',
-          compact ? 'text-[15px] md:text-base' : 'text-[15px] md:text-[clamp(16px,2.6dvh,21px)]',
+          tv
+            ? 'text-2xl'
+            : compact
+              ? 'text-[15px] md:text-base'
+              : 'text-[15px] md:text-[clamp(16px,2.6dvh,21px)]',
         )}
       >
         {parts.map((part, index) => {

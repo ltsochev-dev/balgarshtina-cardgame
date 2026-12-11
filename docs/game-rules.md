@@ -124,6 +124,11 @@ Validation is always: right phase, right role, the player is in this round, the 
 - The log's plays carry reaction counts (`PlayRecord.reactions`) for the game-over awards. A won round is recorded at the pick and re-recorded when someone reacts during `roundResult`. Reactions are not saved to history and don't feed the card stats; 👎 is a "booo", not card-quality feedback.
 - The Room drops more than 10 `react` actions a second from one player with `RATE_LIMITED`, as a guard against a stuck button.
 
+### Watchers and quick phrases (outside `game-core`)
+
+- **Watchers** (the TV view) are not players: they have no seat, don't count toward `maxPlayers` or `MIN_PLAYERS`, and never appear in `GameState`. They get `publicView(state)`, the same `PublicView` that `viewFor` builds every player's view on, without a hand, an own submission or a vote, and with every reaction's `mine` empty.
+- **Quick phrases** change nothing in the game, so they never reach the reducer, the snapshot or the log. The Room handles them; see [protocol.md](protocol.md#websocket-everything-inside-a-room).
+
 ### Vote mode
 
 - **No judge:** `round.judgeId` is `null`, `PlayerSummary.isJudge` is false for everyone, and every player with enough cards answers.

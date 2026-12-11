@@ -14,7 +14,13 @@ export type {
   RoomSocket,
   SnapshotStore,
 } from './ports';
-export { type Connection, type JoinResult, Room, type RoomSummary } from './room';
+export {
+  type Connection,
+  type JoinResult,
+  Room,
+  type RoomSummary,
+  type WatcherConnection,
+} from './room';
 export {
   ROOM_IDLE_TIMEOUT_MS,
   ROOM_SWEEP_INTERVAL_MS,

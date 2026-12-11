@@ -11,7 +11,7 @@ import { NextRoundButton, useRoundWinConfetti } from './RoundResult';
 import { SubmissionCard } from './SubmissionCard';
 
 /** Cards arrive face up from the server; opening the vote shows them face down for one frame so they flip in. */
-function useFlipIn(startFaceDown: boolean): boolean {
+export function useFlipIn(startFaceDown: boolean): boolean {
   const [faceUp, setFaceUp] = useState(!startFaceDown);
   useEffect(() => {
     if (faceUp) return;
@@ -21,7 +21,7 @@ function useFlipIn(startFaceDown: boolean): boolean {
   return faceUp;
 }
 
-function VoteTally({ view, submission }: { view: PlayerView; submission: SubmissionView }) {
+export function VoteTally({ view, submission }: { view: PlayerView; submission: SubmissionView }) {
   const voterIds = submission.voterIds ?? [];
   const names = voterNames(view, voterIds);
   return (

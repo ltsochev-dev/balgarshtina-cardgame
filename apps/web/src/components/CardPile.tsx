@@ -32,9 +32,12 @@ function PileBack({ playerId, flyIn }: { playerId: PlayerId; flyIn: boolean }) {
     if (!animateOnMount || !element || !pile) return;
     const source = avatarBox(playerId);
     const target = pile.getBoundingClientRect();
-    const from = source
-      ? { ...flyOffset(source, target), rotate: tilt - 30 }
-      : { x: 0, y: -target.height, scale: 1.15, rotate: tilt * 2 };
+    // On the TV the pile sits on a scaled stage, and the offsets must be in its unscaled pixels.
+    const scale = pile.offsetWidth > 0 ? target.width / pile.offsetWidth : 1;
+    const offset = source ? flyOffset(source, target) : null;
+    const from = offset
+      ? { ...offset, x: offset.x / scale, y: offset.y / scale, rotate: tilt - 30 }
+      : { x: 0, y: -target.height / scale, scale: 1.15, rotate: tilt * 2 };
     const controls = animate(
       element,
       {

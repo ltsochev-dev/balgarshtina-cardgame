@@ -111,6 +111,7 @@ describe('RoomManager', () => {
           { id: expect.any(String), nickname: 'Мария', score: 0, online: false, isHost: false },
         ],
         connectedCount: 1,
+        watcherCount: 0,
         idleForMs: 0,
       },
     ]);

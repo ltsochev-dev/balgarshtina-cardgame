@@ -28,6 +28,7 @@ interface RoomSummary {
   locale: string;
   players: RoomPlayer[];
   connectedCount: number;
+  watcherCount: number;
   idleForMs: number;
 }
 
@@ -144,6 +145,7 @@ export default function LiveRooms() {
                       </Button>
                     </Box>
                   ))}
+                  {room.watcherCount > 0 && <Text variant="sm">📺 {room.watcherCount} гледат</Text>}
                 </TableCell>
                 <TableCell>{idleLabel(room.idleForMs)}</TableCell>
                 <TableCell>

@@ -55,12 +55,12 @@ function AvatarStrip({ view }: { view: PlayerView }) {
   );
 }
 
-function showsTable(view: PlayerView): boolean {
+export function showsTable(view: PlayerView): boolean {
   if (view.phase === 'gameOver') return (view.round?.winners.length ?? 0) > 0;
   return view.phase === 'judging' || view.phase === 'voting' || view.phase === 'roundResult';
 }
 
-function sceneKey(view: PlayerView): string {
+export function sceneKey(view: PlayerView): string {
   const round = view.round?.number ?? 0;
   if (showsTable(view)) return `table-${round}`;
   return `${view.phase}-${round}`;

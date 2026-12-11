@@ -1,7 +1,13 @@
-import { playerTokenSchema, roomCodeInputSchema, WS_CLOSE, WS_PATH } from '@balgarshtina/protocol';
+import {
+  playerTokenSchema,
+  roomCodeInputSchema,
+  WS_CLOSE,
+  WS_PATH,
+  wsWatchQuerySchema,
+} from '@balgarshtina/protocol';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { RawData, WebSocket } from 'ws';
-import type { Connection, RoomManager } from '../rooms';
+import type { RoomManager, WatcherConnection } from '../rooms';
 import type { Heartbeat } from './heartbeat';
 
 export interface GatewayOptions {
@@ -16,6 +22,15 @@ export function registerGateway(app: FastifyInstance, { manager, heartbeat }: Ga
     const room = code.success ? manager.get(code.data) : undefined;
     if (!room) {
       socket.close(WS_CLOSE.ROOM_NOT_FOUND, 'room not found');
+      return;
+    }
+    if (query.watch !== undefined) {
+      if (!wsWatchQuerySchema.safeParse(query).success) {
+        socket.close(WS_CLOSE.UNAUTHORIZED, 'unauthorized');
+        return;
+      }
+      heartbeat.track(socket);
+      attach(socket, room.watch(socket), request.log);
       return;
     }
     const token = playerTokenSchema.safeParse(query.token);
@@ -33,8 +48,12 @@ export function registerGateway(app: FastifyInstance, { manager, heartbeat }: Ga
  * Listeners go on before `connect` resolves, because the room's queue may still be busy: messages
  * that arrive meanwhile are held back, and a close that arrives meanwhile is passed on afterwards.
  */
-function attach(socket: WebSocket, connecting: Promise<Connection | null>, log: FastifyBaseLogger) {
-  let connection: Connection | null = null;
+function attach(
+  socket: WebSocket,
+  connecting: Promise<WatcherConnection | null>,
+  log: FastifyBaseLogger,
+) {
+  let connection: WatcherConnection | null = null;
   let closed = false;
   const early: string[] = [];
   const forward = (task: Promise<void>) => {

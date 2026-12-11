@@ -1,6 +1,7 @@
 import { type RoomInfoResponse, WS_CLOSE } from '@balgarshtina/protocol';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { checkNickname, NicknameField } from '@/components/NicknameField';
+import { PhraseBubbles } from '@/components/PhraseBubbles';
 import { CenteredScreen, MessageScreen, Spinner } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { openRoom, reconnectRoom, useRoomStore } from '@/game/store';
@@ -196,6 +197,7 @@ function ConnectedRoom({
       ) : (
         <GameScreen code={code} view={view} />
       )}
+      <PhraseBubbles myId={view.playerId} />
     </>
   );
 }

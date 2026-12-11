@@ -9,8 +9,9 @@ The other docs describe only what exists: when a feature ships, move its rules i
 | 2   | Reactions (😂 🔥 💀 👎)        | game-core, protocol, web                                                                |                       | ✅ Done |
 | 3   | Game over screen with confetti | game-core (awards), protocol, web                                                       | 1, 2                  | ✅ Done |
 | 4   | "Everyone votes" mode          | game-core, protocol, web, history schema, admin card stats                              | 2                     | ✅ Done |
-| 5   | Spectator and TV view          | game-core (public view), server (Room, gateway), web                                    | 4                     |         |
+| 5   | Spectator and TV view          | game-core (public view), server (Room, gateway), web                                    | 4                     | ✅ Done |
 | 6   | Pack file format and importer  | protocol (schema), server (importer, CLI, seeder), admin (import, export), cards schema | can be built any time | ✅ Done |
+| 7   | Quick phrases                  | protocol, server (Room, gateway), web                                                   | 5                     | ✅ Done |
 | —   | More packs                     | content: themes and drafts, see [More packs](#more-packs)                               | 6                     |         |
 
 Each feature is one branch, with tests in `game-core` first (feature 6: in `protocol` and the importer).
@@ -31,26 +32,17 @@ Done. The awards and card of the game are in [game-rules.md](game-rules.md#award
 
 Done. The rules are in [game-rules.md](game-rules.md#vote-mode), the view and errors in [protocol.md](protocol.md#what-playerview-contains), the history columns and card stats rule in [data-model.md](data-model.md#game-history), the UI in [ui.md](ui.md#animations), the reasons in [decisions.md](decisions.md) (#102–#111). The TV view (feature 5) should show `voting` like `judging`: all cards face up, the vote progress, then the counts and voters at the result.
 
-## 5. Spectator and TV view
+## 5. Spectator and TV view ✅
 
-One screen for people who watch: put the game on a TV while everyone plays on their phones, or let someone follow along without a hand.
-
-- **Route:** `/KQZP/tv`. No nickname, no seat: watchers are not players and don't count toward `maxPlayers` or `MIN_PLAYERS`.
-- **Connection:** `/ws?room=KQZP&watch=1`, no token. A watcher only sees what every player can see anyway, and the room code is already what lets someone in, so a token would add nothing. Watchers send no actions (any message gets `NOT_ALLOWED`).
-- **View:** `publicView(state)` in `game-core`: a `PlayerView` without `hand` and `mySubmission`. `viewFor` is rebuilt on top of it, so the two can't drift apart. Watchers get a new snapshot after every change, like players.
-- **Room:** watchers live in the Room's socket list only, not in `GameState` or the snapshot; after a restart the TV simply reconnects. At most 10 watchers per room. Players see "📺 2 гледат" in the header.
-- **TV layout** (landscape, readable from a sofa):
-  - lobby: large room code, a QR code of the invite link (`uqr`, small and dependency-free), the players as they join
-  - submitting: the big prompt, the pile filling up as cards land, who we're waiting for
-  - judging/voting: the submissions in a row, flipping as the judge flips them on their phone; reactions pop up live
-  - round result and game over: the winning card big, then the game over modal (feature 3) with confetti
-  - a scoreboard down the side the whole time
-- **Lobby:** the invite panel gets "Отвори на телевизор", which opens `/KQZP/tv`.
-- **Wake lock:** the TV view asks for a screen wake lock (`navigator.wakeLock`) so the screen doesn't sleep.
+Done. The public view and watchers are in [game-rules.md](game-rules.md#watchers-and-quick-phrases-outside-game-core) and [protocol.md](protocol.md#websocket-everything-inside-a-room), the Room's side in [architecture.md](architecture.md#room-and-roommanager-appsserversrcrooms), the TV screen in [ui.md](ui.md#client-appsweb), the reasons in [decisions.md](decisions.md) (#130–#134).
 
 ## 6. Pack file format and importer ✅
 
 Done. The file format and how it is read are in [protocol.md](protocol.md#pack-files), the importer, export, CLI, seeder and admin pages in [data-model.md](data-model.md#pack-files), the reasons in [decisions.md](decisions.md) (#112–#129).
+
+## 7. Quick phrases ✅
+
+Done. The message, cooldown and event are in [protocol.md](protocol.md#websocket-everything-inside-a-room), the sheet and bubbles in [ui.md](ui.md#animations), the reasons in [decisions.md](decisions.md) (#135–#137).
 
 ## More packs
 

@@ -72,6 +72,8 @@ Text-heavy cards, few elements, responsive layout, forms and accessibility all f
 - **Phase changes:** `GameScreen` cross-fades between submitting and judging or voting (with the round result) with `AnimatePresence mode="wait"`. When the game ends on a picked round, the table stays as it is (same scene key) and the game over modal opens over it.
 - **Game over modal** (`screens/game/GameOverModal.tsx`, opened by `useResultsModal` in `GameOverView.tsx`): full screen on phones, a centred panel on desktop. It opens at once on a screen that loads a finished game, and 1.6 s after the final pick when the game ends live, so the last winner can be seen first. It holds the title ("Ти печелиш!", "Мария печели!", "Равенство!"), the winners' big avatars with a crown and their score, a podium (`podium` in `lib/game-over.ts`: 1st in the middle, steps rising one after another, tied scores share a place) with everyone else listed below, the card of the game as a filled prompt card with its reactions, and up to four award tiles. Buttons: "Играй пак" (host) or "Чакаме домакина…", and "Към началото". Closing it shows the final round's table (reactions can no longer be clicked) with a "Резултати" button that reopens it. If the game ended without a picked round, the table shows a trophy and the title instead.
 - **Confetti:** a big burst for everyone the first time the modal opens in a game, and a second one from both sides in the accent colours on the winners' screens. A small burst on your own screen when you win a round. `disableForReducedMotion` turns all of it off with `prefers-reduced-motion`.
+- **Quick phrases** (`components/PhraseSheet.tsx`, `components/PhraseBubbles.tsx`, `lib/phrases.ts`): a 💬 button in the room header (lobby and table) opens a sheet with the eight phrases and "Скрий репликите на другите". The buttons are disabled for the 3-second cooldown after sending, so the server's `RATE_LIMITED` is rarely seen. A phrase shows as a speech bubble next to the sender's avatar for 3 seconds (a new one from the same player replaces it), wherever that avatar is on screen: under it on narrow screens, beside it on wide ones, facing the middle (`bubblePosition`). Mute hides other players' bubbles on this device (`balgarshtina.phrasesMuted`), never your own.
+- **Watchers:** players see "📺 2 гледат" in the room pill of the header (on phones only in the lobby, where there is room). During a game on phones "Покани" moves into the ☰ menu, so the 💬 button fits.
 - **Tapping** to select and play is the main interaction on phones; dragging is optional and not built.
 - **No sounds or vibration** for now.
 
@@ -81,16 +83,24 @@ React 19 + Vite, Tailwind v4, shadcn-style components on `radix-ui` for the lobb
 The built client is served by Fastify through `@fastify/static` (`apps/server/src/http/web-client.ts`); `WEB_DIST_DIR` overrides where it looks (default `apps/web/dist`).
 
 ```
-src/lib/        pure helpers with tests: router, storage, prompt filling, fan layout, card motion poses, hand selection, packs, player status, API client
+src/lib/        pure helpers with tests: router, storage, prompt filling, fan layout, card motion poses, hand selection, packs, player status, quick phrases, TV stage and headings, watcher view, API client
 src/game/       connection.ts (socket, backoff, close codes) and store.ts (zustand: latest view, status, toasts from events)
 src/components/ shared pieces: cards, hand, card pile, players list, pack picker, room header, ui/ (button, dialog, menu, switch, checkbox)
-src/screens/    Home, Create, Room (join form + connection states), Lobby, Game (+ game/: submitting, judging, voting, game over; `SubmissionCard` and `RoundResult` are shared by judging and voting)
+src/screens/    Home, Create, Room (join form + connection states), Lobby, Game (+ game/: submitting, judging, voting, game over; `SubmissionCard` and `RoundResult` are shared by judging and voting), Tv (+ tv/: lobby, round scenes, scoreboard)
 ```
 
-**Screens:** `/` home (create, or join by code; offers to return to the last room) → `/new` create form (nickname, mode, first judge, 18+ toggle, packs) → `/KQZP` room.
+**Screens:** `/` home (create, or join by code; offers to return to the last room) → `/new` create form (nickname, mode, first judge, 18+ toggle, packs) → `/KQZP` room. `/KQZP/tv` is the TV view (below).
 A room link without a stored seat shows the join form (room info from `GET /api/rooms/:code`). With a seat it connects; the screen follows `view.phase`.
 
 **Local storage:** `balgarshtina.sessions` maps a room code to `{ playerId, playerToken, savedAt, pendingSettings? }` (newest 20 kept);
-`balgarshtina.nickname` pre-fills the name field. Close codes 4001–4005 forget the seat (4000 offers "Играй тук" instead); any other close reconnects with backoff (0.3 s → 8 s), and again at once when the tab becomes visible or the network returns.
+`balgarshtina.nickname` pre-fills the name field; `balgarshtina.phrasesMuted` is `1` when other players' quick phrases are hidden. Close codes 4001–4005 forget the seat (4000 offers "Играй тук" instead); any other close reconnects with backoff (0.3 s → 8 s), and again at once when the tab becomes visible or the network returns.
 
-**Not done yet:** sounds and vibration, undoing a played card (the protocol has no action for it), English UI. The planned TV view is specced in [roadmap.md](roadmap.md).
+**TV view** (`screens/TvScreen.tsx`, `screens/tv/`): `/KQZP/tv` connects as a watcher (`watchRoom` in `game/store.ts`) and stores the public view as a player view in which nobody is "me" (`watcherView` in `lib/watch.ts`), so it reuses the players' helpers and components (`SubmissionCard`, `CardPile`, `VoteTally`, `GameOverModal`). It is laid out once on a 1280×720 stage that is scaled to fit the screen (`stageScale` in `lib/tv.ts`), so it reads the same on any TV; `CardPile` divides its fly-in offsets by that scale. A header with the room code, the round and the address to join, a scoreboard down the right side, and the scene:
+
+- lobby: the room code large, the address and a QR code of the invite link (`components/QrCode.tsx`, `uqr`, drawn as one SVG path), and what the room waits for
+- submitting: the big prompt (`PromptCard tv`), the pile filling as cards fly in from the scoreboard's avatars, "Изиграха 1 от 3" and who we wait for
+- judging, voting and the result: the submissions in a row (smaller for bigger tables, `tvCardTier`), flipping as the judge flips them, or flipping in at the vote; reactions float up live; the winner lifts, the vote counts and voters show, and a burst of confetti marks every round win
+- game over: the game over modal without buttons, portalled onto the stage so it scales with it, with confetti
+  Quick phrase bubbles are bigger on the TV, and it has no mute. The TV asks for a screen wake lock (`hooks/use-wake-lock.ts`) and asks again when the tab becomes visible. The lobby's invite panel has "Отвори на телевизор" (opens `/KQZP/tv`) and the address to type on a TV.
+
+**Not done yet:** sounds and vibration, undoing a played card (the protocol has no action for it), English UI.

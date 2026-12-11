@@ -50,6 +50,7 @@ manager.create({ nickname, locale }); // → { code, playerId, playerToken }   (
 manager.join(code, nickname); // → { ok, playerId, playerToken } | { ok: false, error }
 manager.info(code); // → RoomInfoResponse                   (GET /api/rooms/:code)
 manager.get(code)?.connect(token, socket); // → Connection | null                  (/ws)
+manager.get(code)?.watch(socket); // → WatcherConnection | null             (/ws?watch=1, the TV view)
 connection.receive(raw); // every socket message, unparsed
 connection.disconnect(); // the socket's close event
 manager.restore() / start() / shutdown(); // server start and SIGTERM
@@ -63,7 +64,9 @@ manager.kick(code, playerId); // admin: a `kick` with `by: byAdmin`, through the
 - **The room owns a socket once it is handed over.** `connect` closes it itself with 4001 (bad token) or 4005 (room closed) and returns `null`.
   A second connection of the same player closes the older one with 4000; messages and the close event of a replaced socket are ignored.
   Kicked and departed players' sockets are closed with 4003 and 4004, and their tokens stop working.
-- **After each change:** the sender gets `ack`, every connected player gets `state` (their own `viewFor` and the new `version`), then everyone gets the `event`s. Errors go only to the sender, and the version stays the same.
+- **After each change:** the sender gets `ack`, every connected player gets `state` (their own `viewFor` and the new `version`), every watcher gets `publicState` (`publicView`, built once), then everyone, watchers included, gets the `event`s.
+- **Watchers** are a set of sockets beside the players' (at most 10); they are not in the game or the snapshot, don't count as connected for idle cleanup, and are closed with the room. Players get `{ t: 'watchers', count }` on connect and whenever it changes.
+- **Quick phrases** are handled in the Room, not the reducer: a 3-second cooldown per player, then an `ack` and a `phrase` event to everyone. No version, no snapshot. Errors go only to the sender, and the version stays the same.
 - **Outside inputs** come through `RoomContext` (`ports.ts`): the `CardSource` builds the pool for `startGame` from the room's settings, `newSeed` uses `crypto.randomInt`, and `now` drives idle cleanup and the game's start and end times. Tests pass fakes.
 - **Snapshots** go to a `SnapshotStore` after every change and when a room is created. A `SnapshotWriter` per room writes one snapshot at a time and skips to the newest, so an older snapshot never overwrites a newer one and a slow database never holds up the game. A failed save is logged.
   `PostgresSnapshotStore` (`db/postgres-snapshot-store.ts`) upserts one `room_snapshots` row per room; tests use `MemorySnapshotStore`.

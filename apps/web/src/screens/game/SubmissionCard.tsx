@@ -83,6 +83,7 @@ export function SubmissionCard({
   faceUp = submission.revealed,
   flipDelay = 0,
   details,
+  sizeClassName = CARD_SIZE,
 }: {
   submission: SubmissionView;
   view: PlayerView;
@@ -98,6 +99,8 @@ export function SubmissionCard({
   faceUp?: boolean;
   flipDelay?: number;
   details?: ReactNode;
+  /** Width and `--card-h`; the TV passes its own sizes. */
+  sizeClassName?: string;
 }) {
   const cards = submission.cards ?? [];
   const layers = Math.max(1, submission.revealed ? cards.length : pick);
@@ -118,7 +121,7 @@ export function SubmissionCard({
         aria-pressed={selected}
         className={cn(
           'relative block rounded-xl border-none bg-transparent p-0 text-inherit md:rounded-2xl',
-          CARD_SIZE,
+          sizeClassName,
         )}
         style={{ height: `calc(var(--card-h) * ${1 + STACK_SHIFT * (layers - 1)})` }}
         initial={false}

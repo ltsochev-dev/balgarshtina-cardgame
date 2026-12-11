@@ -1,8 +1,9 @@
 import type { PlayerView } from '@balgarshtina/protocol';
-import { LogOut, Menu, SkipForward, SquarePen, Users } from 'lucide-react';
+import { Link2, LogOut, Menu, SkipForward, SquarePen, Users } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { InviteButton } from '@/components/Invite';
+import { InviteButton, InvitePanel } from '@/components/Invite';
 import { Logo } from '@/components/Logo';
+import { PhraseButton } from '@/components/PhraseSheet';
 import { PlayersList } from '@/components/PlayersList';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -38,6 +39,8 @@ export function RoomHeader({
   info?: ReactNode;
 }) {
   const [playersOpen, setPlayersOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const watchers = useRoomStore((store) => store.watchers);
   const amHost = me(view)?.isHost ?? false;
   const canSkipRound =
     amHost && (view.phase === 'submitting' || view.phase === 'judging' || view.phase === 'voting');
@@ -51,16 +54,28 @@ export function RoomHeader({
           <span className="hidden md:inline">Стая</span>
           <span className="font-bold tracking-[0.12em] text-foreground">{code}</span>
           {info && <span className="md:hidden">· {info}</span>}
+          {watchers > 0 && (
+            <span
+              title={`${watchers} гледат на телевизор`}
+              className={info ? 'hidden md:inline' : undefined}
+            >
+              · 📺 {watchers}
+              <span className="hidden md:inline"> гледат</span>
+            </span>
+          )}
         </div>
       </div>
       {info && <div className="hidden text-sm text-muted md:block">{info}</div>}
-      <div className="flex items-center gap-1 md:gap-2">
+      <div className="flex items-center gap-0.5 md:gap-2">
+        <PhraseButton />
         <div className="hidden md:block">
           <InviteButton code={code} />
         </div>
-        <div className="md:hidden">
-          <InviteButton code={code} compact />
-        </div>
+        {!inGame && (
+          <div className="md:hidden">
+            <InviteButton code={code} compact />
+          </div>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -73,6 +88,12 @@ export function RoomHeader({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {inGame && (
+              <DropdownMenuItem className="md:hidden" onSelect={() => setInviteOpen(true)}>
+                <Link2 className="size-4" />
+                Покани
+              </DropdownMenuItem>
+            )}
             {inGame && (
               <DropdownMenuItem className="lg:hidden" onSelect={() => setPlayersOpen(true)}>
                 <Users className="size-4" />
@@ -102,6 +123,11 @@ export function RoomHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent title="Покани приятели">
+          <InvitePanel code={code} />
+        </DialogContent>
+      </Dialog>
       <Dialog open={playersOpen} onOpenChange={setPlayersOpen}>
         <DialogContent title="Играчи">
           <PlayersList view={view} />

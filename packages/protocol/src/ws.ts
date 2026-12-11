@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { ERROR_MESSAGE_MAX_LENGTH, errorCodeSchema } from './errors';
-import { clientActionSchema, gameEventSchema, playerViewSchema } from './game';
+import {
+  clientActionSchema,
+  gameEventSchema,
+  playerIdSchema,
+  playerViewSchema,
+  publicViewSchema,
+} from './game';
+import { quickPhraseSchema } from './phrases';
 import { playerTokenSchema, roomCodeInputSchema } from './room';
 
 export const WS_PATH = '/ws';
@@ -11,6 +18,13 @@ export const wsQuerySchema = z.object({
 });
 export type WsQuery = z.output<typeof wsQuerySchema>;
 
+/** A watcher (the TV view) needs no token: it sees only what every player sees, and the room code already lets anyone in. */
+export const wsWatchQuerySchema = z.object({
+  room: roomCodeInputSchema,
+  watch: z.literal('1'),
+});
+export type WsWatchQuery = z.output<typeof wsWatchQuerySchema>;
+
 export const WS_CLOSE = {
   REPLACED: 4000,
   UNAUTHORIZED: 4001,
@@ -18,6 +32,7 @@ export const WS_CLOSE = {
   KICKED: 4003,
   LEFT: 4004,
   ROOM_CLOSED: 4005,
+  TOO_MANY_WATCHERS: 4006,
 } as const;
 export type WsCloseCode = (typeof WS_CLOSE)[keyof typeof WS_CLOSE];
 
@@ -39,13 +54,33 @@ export const actionMessageSchema = z.strictObject({
   action: clientActionSchema,
 });
 
-export const clientMessageSchema = z.discriminatedUnion('t', [actionMessageSchema]);
+export const phraseMessageSchema = z.strictObject({
+  t: z.literal('phrase'),
+  id: requestIdSchema,
+  phraseId: quickPhraseSchema,
+});
+
+export const clientMessageSchema = z.discriminatedUnion('t', [
+  actionMessageSchema,
+  phraseMessageSchema,
+]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 export const stateMessageSchema = z.object({
   t: z.literal('state'),
   version: z.number().int().min(0),
   view: playerViewSchema,
+});
+
+export const publicStateMessageSchema = z.object({
+  t: z.literal('publicState'),
+  version: z.number().int().min(0),
+  view: publicViewSchema,
+});
+
+export const watchersMessageSchema = z.object({
+  t: z.literal('watchers'),
+  count: z.number().int().min(0),
 });
 
 export const ackMessageSchema = z.object({
@@ -60,19 +95,36 @@ export const errorMessageSchema = z.object({
   message: z.string().max(ERROR_MESSAGE_MAX_LENGTH).optional(),
 });
 
+/** A phrase is not a game event: it never goes through game-core, so it is added here. */
+export const phraseEventSchema = z.object({
+  type: z.literal('phrase'),
+  playerId: playerIdSchema,
+  phraseId: quickPhraseSchema,
+});
+
+export const roomEventSchema = z.discriminatedUnion('type', [
+  ...gameEventSchema.options,
+  phraseEventSchema,
+]);
+export type RoomEvent = z.infer<typeof roomEventSchema>;
+
 export const eventMessageSchema = z.object({
   t: z.literal('event'),
-  event: gameEventSchema,
+  event: roomEventSchema,
 });
 
 export const serverMessageSchema = z.discriminatedUnion('t', [
   stateMessageSchema,
+  publicStateMessageSchema,
+  watchersMessageSchema,
   ackMessageSchema,
   errorMessageSchema,
   eventMessageSchema,
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
 export type StateMessage = z.infer<typeof stateMessageSchema>;
+export type PublicStateMessage = z.infer<typeof publicStateMessageSchema>;
+export type PhraseMessage = z.infer<typeof phraseMessageSchema>;
 export type AckMessage = z.infer<typeof ackMessageSchema>;
 export type ErrorMessage = z.infer<typeof errorMessageSchema>;
 export type EventMessage = z.infer<typeof eventMessageSchema>;

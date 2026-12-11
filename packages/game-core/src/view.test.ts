@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   currentRound,
+  expectPublicViewIsSafe,
   expectViewIsSafe,
   handOf,
   lobby,
@@ -13,7 +14,7 @@ import {
   winRound,
 } from './test-support';
 import type { GameState } from './types';
-import { viewFor } from './view';
+import { publicView, viewFor } from './view';
 
 const noReactions = { counts: { laugh: 0, fire: 0, skull: 0, down: 0 }, mine: [] };
 
@@ -52,6 +53,10 @@ describe('viewFor', () => {
     it(`leaks nothing in ${name}, for every player and an outsider`, () => {
       for (const player of state.players) expectViewIsSafe(state, player.id);
       expectViewIsSafe(state, 'outsider');
+    });
+
+    it(`leaks nothing to a watcher in ${name}`, () => {
+      expectPublicViewIsSafe(state);
     });
   }
 
@@ -109,5 +114,34 @@ describe('viewFor', () => {
     const card = view.hand[0];
     if (card) card.text = 'changed';
     expect(JSON.stringify(state)).toBe(before);
+  });
+});
+
+describe('publicView', () => {
+  it('is what an outsider sees, without a hand, own submission or vote', () => {
+    for (const state of Object.values(everyPhase())) {
+      const { playerId: _id, hand, round, ...table } = viewFor(state, 'outsider');
+      expect(hand).toEqual([]);
+      const { mySubmission: _mine, myVote: _vote, ...publicRound } = round ?? {};
+      expect(publicView(state)).toEqual({ ...table, round: round ? publicRound : null });
+    }
+  });
+
+  it('shows reaction counts but no reactions as the watcher’s own', () => {
+    const judging = revealAll(submitAll(started(3, { pool })));
+    const target = currentRound(judging).submissions.find((s) => s.playerId === 'p1');
+    const reacted = ok(
+      judging,
+      { type: 'react', submissionId: target?.id ?? '', reaction: 'laugh' },
+      'p2',
+    ).state;
+    const shown = publicView(reacted).round?.submissions.find((s) => s.id === target?.id);
+    expect(shown?.reactions).toEqual({ counts: { ...noReactions.counts, laugh: 1 }, mine: [] });
+  });
+
+  it('shows the votes only once the round is decided, like a player sees them', () => {
+    const voting = submitAll(started(4, { pool, settings: { mode: 'vote' } }));
+    expect(publicView(voting).phase).toBe('voting');
+    expect(publicView(voting).round?.submissions.every((s) => s.votes === undefined)).toBe(true);
   });
 });

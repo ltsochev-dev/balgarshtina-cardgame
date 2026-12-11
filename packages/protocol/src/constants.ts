@@ -4,6 +4,10 @@ export const MIN_PLAYERS = 3;
 
 export const HAND_SWAP_COST = 1;
 
+export const MAX_WATCHERS = 10;
+
+export const PHRASE_COOLDOWN_MS = 3000;
+
 export const DEFAULT_SETTINGS: Settings = {
   locale: 'bg',
   packIds: [],

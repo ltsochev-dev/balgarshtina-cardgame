@@ -21,12 +21,14 @@ export function reactionCounts(
 export function reactionsView(
   round: RoundState,
   submissionId: SubmissionId | null,
-  viewerId: PlayerId,
+  viewerId: PlayerId | null,
 ): SubmissionReactions {
   const placed = submissionId === null ? undefined : round.reactions[submissionId];
   return {
     counts: reactionCounts(round, submissionId),
-    mine: REACTION_KINDS.filter((kind) => placed?.[kind]?.includes(viewerId) ?? false),
+    mine: REACTION_KINDS.filter(
+      (kind) => viewerId !== null && (placed?.[kind]?.includes(viewerId) ?? false),
+    ),
   };
 }
 

@@ -5,22 +5,35 @@ export type Route =
   | { name: 'home' }
   | { name: 'create' }
   | { name: 'room'; code: string }
+  | { name: 'tv'; code: string }
   | { name: 'notFound' };
 
 export function matchRoute(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return { name: 'home' };
   if (path === '/new') return { name: 'create' };
-  const code = roomCodeInputSchema.safeParse(path.slice(1));
-  return code.success ? { name: 'room', code: code.data } : { name: 'notFound' };
+  const [first = '', second, ...rest] = path.slice(1).split('/');
+  const code = roomCodeInputSchema.safeParse(first);
+  if (!code.success || rest.length > 0) return { name: 'notFound' };
+  if (second === undefined) return { name: 'room', code: code.data };
+  return second === 'tv' ? { name: 'tv', code: code.data } : { name: 'notFound' };
 }
 
 export function roomPath(code: string): string {
   return `/${code}`;
 }
 
+export function tvPath(code: string): string {
+  return `/${code}/tv`;
+}
+
 export function roomUrl(code: string): string {
   return `${window.location.origin}${roomPath(code)}`;
+}
+
+/** The invite link without its scheme, short enough to read off a TV and type in. */
+export function roomAddress(code: string): string {
+  return `${window.location.host}${roomPath(code)}`;
 }
 
 const NAVIGATE_EVENT = 'app:navigate';

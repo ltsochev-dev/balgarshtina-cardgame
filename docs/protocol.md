@@ -3,16 +3,17 @@
 All schemas are written with **zod** in `packages/protocol`, and shared by the server and the client.
 WebSocket messages are JSON. Raw `ws` through `@fastify/websocket`; no Socket.IO.
 
-| File                     | Contents                                                                                                                                                                         |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `game.ts`                | Cards, `Settings`, `ClientAction`, `PlayerView`, `GameEvent`, game error codes                                                                                                   |
-| `constants.ts`           | `MIN_PLAYERS`, `DEFAULT_SETTINGS`. Also exported as `@balgarshtina/protocol/constants`, which has no zod import, so `game-core` can use it and stay free of runtime dependencies |
-| `ws.ts`                  | WebSocket path, query, close codes, client and server messages, parsers                                                                                                          |
-| `http.ts`                | HTTP request and response bodies                                                                                                                                                 |
-| `card-request.ts`        | Suggested-card body, `normalizeCardText`, `countBlanks`                                                                                                                          |
-| `pack-file.ts`           | The pack file format (`packFileSchema`), its version upgrades, `parsePackFile` / `parsePackFileText` and the JSON Schema (`packFileJsonSchema`)                                  |
-| `errors.ts`              | Transport error codes and the combined `ErrorCode`                                                                                                                               |
-| `room.ts`, `nickname.ts` | Room code, player token and nickname rules                                                                                                                                       |
+| File                     | Contents                                                                                                                                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `game.ts`                | Cards, `Settings`, `ClientAction`, `PublicView`, `PlayerView`, `GameEvent`, game error codes                                                                                                                           |
+| `phrases.ts`             | Quick phrase ids (`QUICK_PHRASES`, `quickPhraseSchema`); the text lives in the client                                                                                                                                  |
+| `constants.ts`           | `MIN_PLAYERS`, `DEFAULT_SETTINGS`, `MAX_WATCHERS`, `PHRASE_COOLDOWN_MS`. Also exported as `@balgarshtina/protocol/constants`, which has no zod import, so `game-core` can use it and stay free of runtime dependencies |
+| `ws.ts`                  | WebSocket path, query, close codes, client and server messages, parsers                                                                                                                                                |
+| `http.ts`                | HTTP request and response bodies                                                                                                                                                                                       |
+| `card-request.ts`        | Suggested-card body, `normalizeCardText`, `countBlanks`                                                                                                                                                                |
+| `pack-file.ts`           | The pack file format (`packFileSchema`), its version upgrades, `parsePackFile` / `parsePackFileText` and the JSON Schema (`packFileJsonSchema`)                                                                        |
+| `errors.ts`              | Transport error codes and the combined `ErrorCode`                                                                                                                                                                     |
+| `room.ts`, `nickname.ts` | Room code, player token and nickname rules                                                                                                                                                                             |
 
 ## HTTP: things outside a room
 
@@ -45,24 +46,31 @@ error body                   { code: ErrorCode, message? }
 
 ## WebSocket: everything inside a room
 
-Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
+Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>` as a player, or `wss://<host>/ws?room=KQZP&watch=1` as a watcher (the TV view, no token).
 
 ```ts
-// client → server: the only client message
+// client → server
 { t: 'action', id: 'a17', action: { type: 'submit', cardIds: ['c12'] } }
+{ t: 'phrase', id: 'a18', phraseId: 'boughtJudge' }                  // a quick phrase; one of QUICK_PHRASES, never free text
 
 // server → client
-{ t: 'state', version: 42, view: PlayerView }                       // after every change: the full view for this player
+{ t: 'state', version: 42, view: PlayerView }                       // players, after every change: the full view for this player
+{ t: 'publicState', version: 42, view: PublicView }                 // watchers, after every change: what every player can see
+{ t: 'watchers', count: 2 }                                         // how many watch; on connect and whenever it changes
 { t: 'ack',   id: 'a17' }
 { t: 'error', id: 'a17', code: 'WRONG_PHASE', message?: '…' }
 { t: 'event', event: { type: 'roundWon', playerId, submissionId, cards } } // one-off: animations and toasts only; one per winner on a tied vote
+{ t: 'event', event: { type: 'phrase', playerId, phraseId } }      // a quick phrase, to every player and watcher
 ```
+
+- **Watchers** need no token: they see only what every player sees, and the room code already lets anyone in. At most `MAX_WATCHERS` (10) per room; the next one is closed with 4006. Every message from a watcher gets `{ t: 'error', id?, code: 'NOT_ALLOWED' }` and changes nothing. Watchers live only in the Room's socket list, not in the game or the snapshot: after a restart the TV reconnects like a player. They don't keep a room from going idle.
+- **Quick phrases** don't go through `game-core`, so they bump no `version` and send no `state`. The Room checks that the sender is a seated player (watchers get `NOT_ALLOWED`) and the schema that `phraseId` is on the list (`BAD_REQUEST` otherwise); then the sender gets `ack` and everyone, watchers included, gets the `phrase` event. One phrase every 3 seconds per player (`PHRASE_COOLDOWN_MS`), in any phase; more gets `RATE_LIMITED`. Someone who reconnects simply missed it.
 
 - The UI **only draws from `state`**. `event` messages are optional extras.
 - Every action goes through the `game-core` reducer, including lobby actions like start, settings and kick. The action list is in [game-rules.md](game-rules.md).
 - There is no hello, auth, app-level ping or resync message: the token is in the query, the server sends WebSocket ping frames every ~25 seconds, and every connect gets a full snapshot.
 - `id` is a client request id of 1–64 characters. A client message longer than 4096 characters is rejected before `JSON.parse` with `BAD_REQUEST`. The ws `maxPayload` is 16 KiB (4096 characters × 4 UTF-8 bytes); a larger frame closes the socket with 1009.
-- The gateway checks the query before handing the socket to the room: a malformed or unknown room closes with 4002, a missing or malformed token with 4001. Messages that arrive while the room is still accepting the socket are held and passed on in order.
+- The gateway checks the query before handing the socket to the room: a malformed or unknown room closes with 4002, a missing or malformed token (or a `watch` other than `1`) with 4001. Messages that arrive while the room is still accepting the socket are held and passed on in order.
 - A socket that doesn't answer a ping by the next one (~25 seconds later) is terminated, and the player shows as offline.
 - On shutdown the server closes every socket with 1001, so clients reconnect to the next pod.
 - Request logs replace the `token` query value with `[redacted]`.
@@ -78,12 +86,13 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
 | 4003                                | Kicked                                              | No                                              |
 | 4004                                | Left (after the `leave` action)                     | No                                              |
 | 4005                                | Room closed (admin or expiry)                       | No                                              |
+| 4006                                | Too many watchers (more than 10)                    | No                                              |
 | anything else (1001, 1006, 1011, …) | Network or server trouble                           | Yes, with backoff (`shouldReconnect`)           |
 
 ## Error codes
 
 - **Game codes** (from `game-core`): `WRONG_PHASE`, `NOT_HOST`, `NOT_JUDGE`, `IS_JUDGE`, `PLAYER_NOT_FOUND`, `NOT_ALLOWED`, `ALREADY_JOINED`, `NOT_IN_ROUND`, `NOT_ENOUGH_PLAYERS`, `ROOM_FULL`, `NICKNAME_TAKEN`, `INVALID_SETTINGS`, `NOT_ENOUGH_CARDS`, `CARD_NOT_IN_HAND`, `WRONG_CARD_COUNT`, `ALREADY_SUBMITTED`, `SUBMISSION_NOT_FOUND`, `ALREADY_REVEALED`, `NOT_ALL_REVEALED`, `CANNOT_TARGET_SELF`, `NOT_ENOUGH_POINTS`, `ALREADY_SWAPPED`, `ALREADY_VOTED`, `NOT_A_VOTER`.
-- **Transport codes**: `BAD_REQUEST` (malformed WebSocket message or invalid HTTP body), `UNAUTHORIZED`, `ROOM_NOT_FOUND`, `RATE_LIMITED` (HTTP rate limits, and more than 10 `react` actions a second from one player), `CARD_EXISTS`, `INTERNAL`.
+- **Transport codes**: `BAD_REQUEST` (malformed WebSocket message or invalid HTTP body), `UNAUTHORIZED`, `ROOM_NOT_FOUND`, `RATE_LIMITED` (HTTP rate limits, more than 10 `react` actions a second from one player, and a quick phrase within 3 seconds of the last), `CARD_EXISTS`, `INTERNAL`.
 - `ErrorCode` is both sets together; they don't overlap.
 
 ## Input rules
@@ -108,6 +117,7 @@ Connect to `wss://<host>/ws?room=KQZP&token=<playerToken>`.
   - `awards`: at most four `{ kind, players: [{ id, nickname }], count }`, with `kind` one of `streak`, `laughs`, `fire`, `boos`, `swaps`, `strictJudge` (rules in [game-rules.md](game-rules.md#awards-and-the-card-of-the-game)). `players` has several entries on a tie, and carries nicknames because a player who left can still hold an award
   - `cardOfTheGame`: `{ roundNumber, prompt, cards, player: { id, nickname }, reactions }` or `null`
 - **Never:** other players' hands, the draw piles, the RNG state, the text of unrevealed submissions, who played a submission before the pick, who placed a reaction, who voted for what before the result
+- **`PublicView`** (watchers): the same without `playerId`, `hand`, `round.mySubmission` and `round.myVote`; every reaction's `mine` is empty. `playerViewSchema` extends `publicViewSchema`, and `viewFor` is built on the same code as `publicView`, so the two can't drift apart.
 
 ## Pack files
 

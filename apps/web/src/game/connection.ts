@@ -1,7 +1,9 @@
 import {
   type ClientAction,
+  type ClientMessage,
   encodeClientMessage,
   parseServerMessage,
+  type QuickPhrase,
   type RequestId,
   type ServerMessage,
   shouldReconnect,
@@ -48,6 +50,12 @@ export function socketUrl(
   return `${scheme}://${location.host}${WS_PATH}?${query}`;
 }
 
+export function watchSocketUrl(location: Pick<Location, 'protocol' | 'host'>, code: string) {
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+  const query = new URLSearchParams({ room: code, watch: '1' });
+  return `${scheme}://${location.host}${WS_PATH}?${query}`;
+}
+
 const browserDeps: ConnectionDeps = {
   createSocket: (url) => new WebSocket(url),
   setTimer: (callback, ms) => window.setTimeout(callback, ms),
@@ -55,7 +63,7 @@ const browserDeps: ConnectionDeps = {
 };
 
 /**
- * One player's socket to one room. The server sends a full snapshot on every connect, so
+ * One player's (or the TV's) socket to one room. The server sends a full snapshot on every connect, so
  * reconnecting is all the recovery there is. It retries with backoff until the server closes
  * with one of the app's own codes (kicked, left, replaced, unknown room or token).
  */
@@ -117,10 +125,18 @@ export class RoomConnection {
   }
 
   send(action: ClientAction): RequestId | null {
+    return this.sendMessage((id) => ({ t: 'action', id, action }));
+  }
+
+  sendPhrase(phraseId: QuickPhrase): RequestId | null {
+    return this.sendMessage((id) => ({ t: 'phrase', id, phraseId }));
+  }
+
+  private sendMessage(build: (id: RequestId) => ClientMessage): RequestId | null {
     if (!this.socket || this.socket.readyState !== OPEN) return null;
     this.nextRequestId += 1;
     const id = `a${this.nextRequestId}`;
-    this.socket.send(encodeClientMessage({ t: 'action', id, action }));
+    this.socket.send(encodeClientMessage(build(id)));
     return id;
   }
 

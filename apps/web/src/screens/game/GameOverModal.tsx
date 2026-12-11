@@ -206,15 +206,20 @@ export function GameOverModal({
   view,
   open,
   onOpenChange,
+  watching = false,
+  container,
 }: {
   view: PlayerView;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The TV: no buttons, and the modal sits on the TV's stage (`container`) so it scales with it. */
+  watching?: boolean;
+  container?: HTMLElement | null;
 }) {
   const amHost = view.players.some((player) => player.id === view.playerId && player.isHost);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Portal>
+      <DialogPrimitive.Portal container={container}>
         <DialogPrimitive.Overlay asChild>
           <motion.div
             className="fixed inset-0 z-50 bg-black/70"
@@ -228,7 +233,10 @@ export function GameOverModal({
             event.preventDefault();
             (event.currentTarget as HTMLElement | null)?.focus();
           }}
-          className="fixed inset-0 z-50 flex flex-col bg-background outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[92dvh] sm:w-full sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:border-border"
+          className={cn(
+            'fixed inset-0 z-50 flex flex-col bg-background outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[92dvh] sm:w-full sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:border-border',
+            watching && 'sm:max-h-[94%] sm:max-w-3xl',
+          )}
         >
           <DialogPrimitive.Close
             aria-label="Затвори и виж масата"
@@ -251,14 +259,18 @@ export function GameOverModal({
             <Awards view={view} />
           </div>
           <div className="flex shrink-0 flex-col gap-2 border-t border-border/60 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-center">
-            {amHost ? (
+            {watching ? (
+              <p className="m-0 py-1 text-center text-muted">Чакаме домакина да пусне нова игра…</p>
+            ) : amHost ? (
               <Button onClick={() => sendAction({ type: 'playAgain' })}>Играй пак</Button>
             ) : (
               <p className="m-0 py-1 text-center text-sm text-muted">Чакаме домакина…</p>
             )}
-            <Button variant="outline" onClick={() => navigate('/')}>
-              Към началото
-            </Button>
+            {!watching && (
+              <Button variant="outline" onClick={() => navigate('/')}>
+                Към началото
+              </Button>
+            )}
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

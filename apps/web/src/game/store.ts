@@ -1,21 +1,27 @@
 import type {
   ClientAction,
-  GameEvent,
   PlayerId,
   PlayerView,
+  QuickPhrase,
+  RoomEvent,
   ServerMessage,
 } from '@balgarshtina/protocol';
 import { create } from 'zustand';
 import { errorMessage } from '@/lib/messages';
 import { localStore } from '@/lib/storage';
 import { toast } from '@/lib/toasts';
-import { type ConnectionStatus, RoomConnection, socketUrl } from './connection';
+import { watcherView } from '@/lib/watch';
+import { type ConnectionStatus, RoomConnection, socketUrl, watchSocketUrl } from './connection';
+import { clearPhrases, markPhraseSent, showPhrase } from './phrases';
 
 interface RoomStore {
   code: string | null;
   status: ConnectionStatus;
   closeCode: number | null;
+  /** On the TV this is the public view with nobody as "me" (`watcherView`). */
   view: PlayerView | null;
+  watching: boolean;
+  watchers: number;
   version: number;
   /** Nicknames seen in this room; events about departed players arrive after the state without them. */
   names: Record<PlayerId, string>;
@@ -27,6 +33,8 @@ const initialState: RoomStore = {
   status: 'connecting',
   closeCode: null,
   view: null,
+  watching: false,
+  watchers: 0,
   version: 0,
   names: {},
   connection: null,
@@ -41,7 +49,15 @@ export function sendAction(action: ClientAction): boolean {
   return sent !== null;
 }
 
-function eventToast(event: GameEvent, store: RoomStore): void {
+export function sendPhrase(phraseId: QuickPhrase): boolean {
+  const { connection } = useRoomStore.getState();
+  const sent = connection?.sendPhrase(phraseId) ?? null;
+  if (sent === null) toast('Няма връзка. Свързваме се отново…', 'error');
+  else markPhraseSent(Date.now());
+  return sent !== null;
+}
+
+function eventToast(event: RoomEvent, store: RoomStore): void {
   const name = (playerId: PlayerId) => store.names[playerId] ?? 'Някой';
   const isMe = (playerId: PlayerId) => store.view?.playerId === playerId;
   switch (event.type) {
@@ -84,33 +100,54 @@ function applyPendingSettings(code: string, view: PlayerView): void {
   }
 }
 
+function showView(view: PlayerView, version: number): void {
+  const names = { ...useRoomStore.getState().names };
+  for (const player of view.players) names[player.id] = player.nickname;
+  useRoomStore.setState({ view, version, names });
+}
+
 function handleMessage(code: string, message: ServerMessage): void {
   switch (message.t) {
-    case 'state': {
-      const names = { ...useRoomStore.getState().names };
-      for (const player of message.view.players) names[player.id] = player.nickname;
-      useRoomStore.setState({ view: message.view, version: message.version, names });
+    case 'state':
+      showView(message.view, message.version);
       applyPendingSettings(code, message.view);
       break;
-    }
+    case 'publicState':
+      showView(watcherView(message.view), message.version);
+      break;
+    case 'watchers':
+      useRoomStore.setState({ watchers: message.count });
+      break;
     case 'error':
       toast(errorMessage(message.code), 'error');
       break;
     case 'event':
-      eventToast(message.event, useRoomStore.getState());
+      if (message.event.type === 'phrase')
+        showPhrase(message.event.playerId, message.event.phraseId);
+      else eventToast(message.event, useRoomStore.getState());
       break;
     case 'ack':
       break;
   }
 }
 
-/** Opens the room's socket; returns the cleanup that closes it. */
+/** Opens the room's socket as a player; returns the cleanup that closes it. */
 export function openRoom(code: string, playerToken: string): () => void {
-  const connection = new RoomConnection(socketUrl(window.location, code, playerToken), {
+  return open(code, socketUrl(window.location, code, playerToken), false);
+}
+
+/** Opens the room's socket as a watcher (the TV view); returns the cleanup that closes it. */
+export function watchRoom(code: string): () => void {
+  return open(code, watchSocketUrl(window.location, code), true);
+}
+
+function open(code: string, url: string, watching: boolean): () => void {
+  const connection = new RoomConnection(url, {
     message: (message) => handleMessage(code, message),
     status: (status, closeCode) => useRoomStore.setState({ status, closeCode }),
   });
-  useRoomStore.setState({ ...initialState, code, connection });
+  clearPhrases();
+  useRoomStore.setState({ ...initialState, code, connection, watching });
   connection.connect();
 
   const retry = () => connection.retryNow();
@@ -124,7 +161,10 @@ export function openRoom(code: string, playerToken: string): () => void {
     window.removeEventListener('online', retry);
     document.removeEventListener('visibilitychange', retryWhenVisible);
     connection.dispose();
-    if (useRoomStore.getState().connection === connection) useRoomStore.setState(initialState);
+    if (useRoomStore.getState().connection === connection) {
+      useRoomStore.setState(initialState);
+      clearPhrases();
+    }
   };
 }
 

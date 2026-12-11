@@ -29,4 +29,4 @@ export type {
   ServerAction,
   Submission,
 } from './types';
-export { viewFor } from './view';
+export { publicView, viewFor } from './view';

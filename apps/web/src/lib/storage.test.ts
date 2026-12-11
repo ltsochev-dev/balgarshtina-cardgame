@@ -49,4 +49,13 @@ describe('createLocalStore', () => {
     local.saveNickname('Мария');
     expect(local.nickname()).toBe('Мария');
   });
+
+  it('remembers whether quick phrases are muted', () => {
+    const { local } = store();
+    expect(local.phrasesMuted()).toBe(false);
+    local.savePhrasesMuted(true);
+    expect(local.phrasesMuted()).toBe(true);
+    local.savePhrasesMuted(false);
+    expect(local.phrasesMuted()).toBe(false);
+  });
 });

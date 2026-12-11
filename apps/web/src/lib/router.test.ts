@@ -10,6 +10,10 @@ describe('matchRoute', () => {
     ['/kqzp', { name: 'room', code: 'KQZP' }],
     ['/KQZ', { name: 'notFound' }],
     ['/KQZP/x', { name: 'notFound' }],
+    ['/KQZP/tv', { name: 'tv', code: 'KQZP' }],
+    ['/kqzp/tv/', { name: 'tv', code: 'KQZP' }],
+    ['/KQZP/tv/x', { name: 'notFound' }],
+    ['/KQZ/tv', { name: 'notFound' }],
   ])('%s', (path, route) => {
     expect(matchRoute(path)).toEqual(route);
   });

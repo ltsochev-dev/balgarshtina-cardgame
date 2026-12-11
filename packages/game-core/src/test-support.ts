@@ -5,7 +5,9 @@ import {
   type GameEvent,
   type PlayerId,
   type PromptCard,
+  type PublicView,
   playerViewSchema,
+  publicViewSchema,
   type ResponseCard,
   type Settings,
 } from '@balgarshtina/protocol';
@@ -14,7 +16,7 @@ import { byPlayer } from './actor';
 import { createGame } from './game';
 import { apply } from './reducer';
 import type { Actor, ApplyResult, GameAction, GameState, RoundState } from './types';
-import { viewFor } from './view';
+import { publicView, viewFor } from './view';
 
 export const pad = (n: number) => String(n).padStart(3, '0');
 
@@ -201,6 +203,24 @@ export function expectCardsConserved(state: GameState, pool: CardPool): void {
 export function expectViewIsSafe(state: GameState, viewerId: PlayerId): void {
   const view = viewFor(state, viewerId);
   expect(playerViewSchema.parse(view)).toEqual(view);
+  expectNothingLeaks(state, view, viewerId);
+  const round = state.round;
+  if (round && round.winners.length === 0) {
+    expect(view.round?.myVote ?? null).toBe(round.votes[viewerId] ?? null);
+  }
+}
+
+export function expectPublicViewIsSafe(state: GameState): void {
+  const view = publicView(state);
+  expect(publicViewSchema.strict().parse(view)).toEqual(view);
+  expect(view.round ? Object.keys(view.round) : []).not.toContain('mySubmission');
+  expect(view.round ? Object.keys(view.round) : []).not.toContain('myVote');
+  const mine = (view.round?.submissions ?? []).flatMap((submission) => submission.reactions.mine);
+  expect(mine).toEqual([]);
+  expectNothingLeaks(state, view, null);
+}
+
+function expectNothingLeaks(state: GameState, view: PublicView, viewerId: PlayerId | null): void {
   const json = JSON.stringify(view);
   const responseText = (id: CardId) => state.cards.responses[id]?.text ?? id;
   const promptText = (id: CardId) => state.cards.prompts[id]?.text ?? id;
@@ -237,6 +257,5 @@ export function expectViewIsSafe(state: GameState, viewerId: PlayerId): void {
     const submissions = view.round?.submissions ?? [];
     expect(submissions.filter((submission) => 'playerId' in submission)).toEqual([]);
     expect(submissions.filter((s) => 'votes' in s || 'voterIds' in s)).toEqual([]);
-    expect(view.round?.myVote ?? null).toBe(round.votes[viewerId] ?? null);
   }
 }

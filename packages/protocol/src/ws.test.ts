@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { samplePlayerView } from './test-fixtures';
+import { samplePlayerView, samplePublicView } from './test-fixtures';
 import {
   type ClientMessage,
   encodeClientMessage,
@@ -12,6 +12,7 @@ import {
   shouldReconnect,
   WS_CLOSE,
   wsQuerySchema,
+  wsWatchQuerySchema,
 } from './ws';
 
 describe('parseClientMessage', () => {
@@ -22,6 +23,20 @@ describe('parseClientMessage', () => {
       action: { type: 'submit', cardIds: ['c12'] },
     };
     expect(parseClientMessage(encodeClientMessage(message))).toEqual({ ok: true, message });
+  });
+
+  it('parses a quick phrase', () => {
+    const message: ClientMessage = { t: 'phrase', id: 'a3', phraseId: 'boughtJudge' };
+    expect(parseClientMessage(encodeClientMessage(message))).toEqual({ ok: true, message });
+  });
+
+  it('rejects a phrase that is not on the list and keeps the request id', () => {
+    const raw = JSON.stringify({ t: 'phrase', id: 'a4', phraseId: 'Здравей!' });
+    expect(parseClientMessage(raw)).toMatchObject({
+      ok: false,
+      reason: 'INVALID_SHAPE',
+      requestId: 'a4',
+    });
   });
 
   it('reports invalid JSON', () => {
@@ -86,6 +101,9 @@ describe('parseServerMessage', () => {
     { t: 'error', id: 'a17', code: 'WRONG_PHASE' },
     { t: 'error', code: 'BAD_REQUEST', message: 'Message is not valid JSON' },
     { t: 'event', event: { type: 'playerJoined', playerId: 'p4' } },
+    { t: 'event', event: { type: 'phrase', playerId: 'p4', phraseId: 'wow' } },
+    { t: 'publicState', version: 7, view: samplePublicView },
+    { t: 'watchers', count: 2 },
   ])('round-trips $t', (message) => {
     expect(parseServerMessage(encodeServerMessage(message))).toEqual({ ok: true, message });
   });
@@ -130,6 +148,22 @@ describe('wsQuerySchema', () => {
   ])('rejects %j', (query) => {
     expect(wsQuerySchema.safeParse(query).success).toBe(false);
   });
+});
+
+describe('wsWatchQuerySchema', () => {
+  it('normalizes the room code and needs no token', () => {
+    expect(wsWatchQuerySchema.parse({ room: 'kqzp', watch: '1' })).toEqual({
+      room: 'KQZP',
+      watch: '1',
+    });
+  });
+
+  it.each([{ room: 'KQZP' }, { room: 'KQZP', watch: '0' }, { watch: '1' }])(
+    'rejects %j',
+    (query) => {
+      expect(wsWatchQuerySchema.safeParse(query).success).toBe(false);
+    },
+  );
 });
 
 describe('WS_CLOSE', () => {

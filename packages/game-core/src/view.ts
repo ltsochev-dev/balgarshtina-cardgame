@@ -5,6 +5,8 @@ import type {
   PlayerId,
   PlayerSummary,
   PlayerView,
+  PublicRoundView,
+  PublicView,
   ResponseCard,
   RoundView,
   SubmissionView,
@@ -44,7 +46,7 @@ function submissionView(
   game: GameState,
   round: RoundState,
   submission: Submission,
-  viewerId: PlayerId,
+  viewerId: PlayerId | null,
 ): SubmissionView {
   const id = submission.id ?? '';
   const reactions = reactionsView(round, submission.id, viewerId);
@@ -63,8 +65,11 @@ function submissionView(
   return { id, revealed: true, cards: responseCards(game, submission.cardIds), reactions };
 }
 
-function roundView(game: GameState, round: RoundState, playerId: PlayerId): RoundView {
-  const mine = round.submissions.find((submission) => submission.playerId === playerId);
+function publicRoundView(
+  game: GameState,
+  round: RoundState,
+  viewerId: PlayerId | null,
+): PublicRoundView {
   const judgingStarted = round.submissions.every((submission) => submission.id !== null);
   return {
     number: round.number,
@@ -72,11 +77,21 @@ function roundView(game: GameState, round: RoundState, playerId: PlayerId): Roun
     prompt: { ...currentPrompt(game, round) },
     submittedCount: round.submissions.length,
     submissions: judgingStarted
-      ? round.submissions.map((submission) => submissionView(game, round, submission, playerId))
+      ? round.submissions.map((submission) => submissionView(game, round, submission, viewerId))
       : [],
-    mySubmission: mine ? responseCards(game, mine.cardIds) : null,
     winners: round.winners.map((winner) => ({ ...winner })),
     voterIds: [...round.voterIds],
+  };
+}
+
+function ownRoundView(
+  game: GameState,
+  round: RoundState,
+  playerId: PlayerId,
+): Pick<RoundView, 'mySubmission' | 'myVote'> {
+  const mine = round.submissions.find((submission) => submission.playerId === playerId);
+  return {
+    mySubmission: mine ? responseCards(game, mine.cardIds) : null,
     myVote: round.votes[playerId] ?? null,
   };
 }
@@ -114,15 +129,31 @@ function gameOverView(game: GameState, gameOver: GameOver): GameOverView {
   };
 }
 
-export function viewFor(game: GameState, playerId: PlayerId): PlayerView {
-  const me = findPlayer(game, playerId);
+function tableView(game: GameState, viewerId: PlayerId | null): PublicView {
   return {
-    playerId,
     phase: game.phase,
     settings: copySettings(game.settings),
     players: game.players.map((player) => summarize(game, player)),
-    hand: me ? responseCards(game, me.hand) : [],
-    round: game.round ? roundView(game, game.round, playerId) : null,
+    round: game.round ? publicRoundView(game, game.round, viewerId) : null,
     gameOver: game.gameOver ? gameOverView(game, game.gameOver) : null,
+  };
+}
+
+/** The view for watchers (the TV): what every player can see, with no hand, own submission or vote. */
+export function publicView(game: GameState): PublicView {
+  return tableView(game, null);
+}
+
+export function viewFor(game: GameState, playerId: PlayerId): PlayerView {
+  const me = findPlayer(game, playerId);
+  const table = tableView(game, playerId);
+  return {
+    ...table,
+    playerId,
+    hand: me ? responseCards(game, me.hand) : [],
+    round:
+      table.round && game.round
+        ? { ...table.round, ...ownRoundView(game, game.round, playerId) }
+        : null,
   };
 }

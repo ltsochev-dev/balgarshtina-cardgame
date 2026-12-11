@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from './constants';
-import type { PlayerView, SubmissionReactions } from './game';
+import type { PlayerView, PublicView, SubmissionReactions } from './game';
 
 const noReactions: SubmissionReactions = {
   counts: { laugh: 0, fire: 0, skull: 0, down: 0 },
@@ -47,3 +47,11 @@ export const samplePlayerView: PlayerView = {
   },
   gameOver: null,
 };
+
+function publicOf({ playerId: _playerId, hand: _hand, round, ...table }: PlayerView): PublicView {
+  if (!round) return { ...table, round: null };
+  const { mySubmission: _mySubmission, myVote: _myVote, ...publicRound } = round;
+  return { ...table, round: publicRound };
+}
+
+export const samplePublicView: PublicView = publicOf(samplePlayerView);
