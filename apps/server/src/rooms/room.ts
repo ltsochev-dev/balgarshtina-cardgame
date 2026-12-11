@@ -105,16 +105,14 @@ export class Room {
     return { room, playerId, playerToken };
   }
 
-  /** Nobody is connected after a restart, so every player starts offline. */
+  /**
+   * Nobody is connected after a restart, so every player starts offline.
+   * Settings added after the snapshot was written take their defaults.
+   */
   static restore(snapshot: RoomSnapshot, ctx: RoomContext): Room {
-    const room = new Room(
-      snapshot.code,
-      snapshot.game,
-      snapshot.version,
-      snapshot.tokenHashes,
-      ctx,
-    );
-    for (const player of snapshot.game.players) {
+    const game = { ...snapshot.game, settings: { ...DEFAULT_SETTINGS, ...snapshot.game.settings } };
+    const room = new Room(snapshot.code, game, snapshot.version, snapshot.tokenHashes, ctx);
+    for (const player of game.players) {
       if (!player.online) continue;
       const result = apply(room.game, { type: 'playerDisconnected', by: byPlayer(player.id) });
       if (result.ok) {

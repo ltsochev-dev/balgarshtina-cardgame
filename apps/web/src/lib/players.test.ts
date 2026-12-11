@@ -31,6 +31,7 @@ function submittingView(players: PlayerSummary[], playerId = 'me'): PlayerView {
       scoreLimit: 7,
       maxPlayers: 10,
       pickTwoDrawsOne: true,
+      firstJudge: { kind: 'host' },
     },
     players,
     hand: [],

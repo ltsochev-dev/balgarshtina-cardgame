@@ -5,6 +5,10 @@ export function emptyGameLog(startedAt: number | null = null): GameLog {
   return { startedAt, rounds: [], departed: [] };
 }
 
+export function copySettings(settings: Settings): Settings {
+  return { ...settings, packIds: [...settings.packIds], firstJudge: { ...settings.firstJudge } };
+}
+
 export interface CreateGameOptions {
   hostId: PlayerId;
   nickname: string;
@@ -14,7 +18,7 @@ export interface CreateGameOptions {
 export function createGame({ hostId, nickname, settings }: CreateGameOptions): GameState {
   return {
     phase: 'lobby',
-    settings: { ...settings, packIds: [...settings.packIds] },
+    settings: copySettings(settings),
     players: [
       { id: hostId, nickname: nickname.trim(), seat: 0, score: 0, online: false, hand: [] },
     ],

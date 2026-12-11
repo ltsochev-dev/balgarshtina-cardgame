@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from '@balgarshtina/protocol';
+import { DEFAULT_SETTINGS, type FirstJudge } from '@balgarshtina/protocol';
 import { describe, expect, it } from 'vitest';
 import { byTimer } from './actor';
 import { createGame } from './game';
@@ -14,6 +14,7 @@ import {
   started,
   winRound,
 } from './test-support';
+import type { GameState } from './types';
 
 describe('createGame', () => {
   it('creates a lobby with the host as the only player', () => {
@@ -193,6 +194,59 @@ describe('startGame', () => {
     expect(rejects(started(3), { type: 'startGame', pool, seed: 1, startedAt: 1_000 }, 'p0')).toBe(
       'WRONG_PHASE',
     );
+  });
+});
+
+describe('firstJudge', () => {
+  const judgeOf = (state: GameState) => currentRound(state).judgeId;
+  const chooseJudge = (state: GameState, firstJudge: FirstJudge) =>
+    ok(state, { type: 'updateSettings', settings: { firstJudge } }, 'p0').state;
+  const start = (state: GameState, seed = 1) =>
+    ok(state, { type: 'startGame', pool: makePool(), seed, startedAt: 1_000 }, 'p0').state;
+
+  it('defaults to the host, also when the host is not in the first seat', () => {
+    expect(judgeOf(started(3))).toBe('p0');
+    const offline = ok(lobby(4), { type: 'playerDisconnected' }, 'p1').state;
+    const hostLeft = ok(offline, { type: 'leave' }, 'p0').state;
+    expect(hostLeft.hostId).toBe('p2');
+    const { state } = ok(
+      hostLeft,
+      { type: 'startGame', pool: makePool(), seed: 1, startedAt: 1_000 },
+      'p2',
+    );
+    expect(judgeOf(state)).toBe('p2');
+  });
+
+  it('starts with the chosen player and rotates on from their seat', () => {
+    const state = start(chooseJudge(lobby(4), { kind: 'player', playerId: 'p2' }));
+    expect(judgeOf(state)).toBe('p2');
+    expect(currentRound(state).expectedPlayerIds).toEqual(['p0', 'p1', 'p3']);
+    const next = ok(winRound(state), { type: 'nextRound' }, 'p0').state;
+    expect(judgeOf(next)).toBe('p3');
+  });
+
+  it('picks a random player from the seed', () => {
+    const random = chooseJudge(lobby(6), { kind: 'random' });
+    const judges = new Set(Array.from({ length: 20 }, (_, seed) => judgeOf(start(random, seed))));
+    expect(judges.size).toBeGreaterThan(1);
+    expect(judgeOf(start(random, 7))).toBe(judgeOf(start(random, 7)));
+  });
+
+  it('rejects a player who is not in the room', () => {
+    expect(
+      rejects(
+        lobby(3),
+        { type: 'updateSettings', settings: { firstJudge: { kind: 'player', playerId: 'x' } } },
+        'p0',
+      ),
+    ).toBe('INVALID_SETTINGS');
+  });
+
+  it('falls back to the host when the chosen player leaves', () => {
+    const chosen = chooseJudge(lobby(4), { kind: 'player', playerId: 'p2' });
+    const left = ok(chosen, { type: 'leave' }, 'p2').state;
+    expect(left.settings.firstJudge).toEqual({ kind: 'host' });
+    expect(judgeOf(start(left))).toBe('p0');
   });
 });
 

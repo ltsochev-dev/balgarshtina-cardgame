@@ -1,6 +1,6 @@
 export { byAdmin, byPlayer, byTimer } from './actor';
 export { extraDraw } from './decks';
-export { type CreateGameOptions, createGame, emptyGameLog } from './game';
+export { type CreateGameOptions, copySettings, createGame, emptyGameLog } from './game';
 export { apply } from './reducer';
 export { createRng, type Rng, shuffle } from './rng';
 export type {

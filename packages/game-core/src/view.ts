@@ -7,6 +7,7 @@ import type {
   RoundView,
   SubmissionView,
 } from '@balgarshtina/protocol';
+import { copySettings } from './game';
 import { findPlayer } from './players';
 import { currentPrompt } from './round';
 import type { GameState, PlayerState, RoundState, Submission } from './types';
@@ -72,7 +73,7 @@ export function viewFor(game: GameState, playerId: PlayerId): PlayerView {
   return {
     playerId,
     phase: game.phase,
-    settings: { ...game.settings, packIds: [...game.settings.packIds] },
+    settings: copySettings(game.settings),
     players: game.players.map((player) => summarize(game, player)),
     hand: me ? responseCards(game, me.hand) : [],
     round: game.round ? roundView(game, game.round, playerId) : null,

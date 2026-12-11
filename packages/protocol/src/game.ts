@@ -45,6 +45,13 @@ export const cardPoolSchema = z.object({
 });
 export type CardPool = z.infer<typeof cardPoolSchema>;
 
+export const firstJudgeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('host') }),
+  z.strictObject({ kind: z.literal('random') }),
+  z.strictObject({ kind: z.literal('player'), playerId: playerIdSchema }),
+]);
+export type FirstJudge = z.infer<typeof firstJudgeSchema>;
+
 export const settingsSchema = z.object({
   locale: localeSchema,
   packIds: z
@@ -56,6 +63,7 @@ export const settingsSchema = z.object({
   scoreLimit: z.number().int().min(1).max(50),
   maxPlayers: z.number().int().min(3).max(20),
   pickTwoDrawsOne: z.boolean(),
+  firstJudge: firstJudgeSchema,
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

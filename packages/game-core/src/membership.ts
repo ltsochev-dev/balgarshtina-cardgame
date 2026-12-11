@@ -23,6 +23,10 @@ export function removePlayer(
   discardResponses(game, player.hand);
   game.players = game.players.filter((other) => other.id !== playerId);
   events.push({ type: reason, playerId });
+  const { firstJudge } = game.settings;
+  if (firstJudge.kind === 'player' && firstJudge.playerId === playerId) {
+    game.settings.firstJudge = { kind: 'host' };
+  }
   if (game.hostId === playerId) {
     game.hostId = nextHost(game);
     if (game.hostId !== null) events.push({ type: 'hostChanged', playerId: game.hostId });

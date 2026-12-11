@@ -1,7 +1,7 @@
 import type { GameEvent, GameOverReason, PlayerId, PromptCard } from '@balgarshtina/protocol';
 import { dealHands, discardResponses, drawCards, extraDraw, shuffleSeeded } from './decks';
 import { leaderIds, nextJudge } from './players';
-import type { GameState, RoundState } from './types';
+import type { GameState, PlayerState, RoundState } from './types';
 
 export function currentPrompt(game: GameState, round: RoundState): PromptCard {
   const prompt = game.cards.prompts[round.promptId];
@@ -20,8 +20,11 @@ export function endGame(
   events.push({ type: 'gameOver', reason, winnerIds });
 }
 
-export function startRound(game: GameState, events: GameEvent[]): void {
-  const judge = nextJudge(game);
+export function startRound(
+  game: GameState,
+  events: GameEvent[],
+  judge: PlayerState | undefined = nextJudge(game),
+): void {
   const promptId = game.promptDeck.shift();
   if (promptId === undefined || !judge) {
     endGame(game, events, 'promptsExhausted');

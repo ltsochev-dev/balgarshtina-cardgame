@@ -9,6 +9,13 @@ export function shuffleSeeded<T>(game: GameState, items: readonly T[]): T[] {
   return shuffled;
 }
 
+export function pickSeeded<T>(game: GameState, items: readonly T[]): T | undefined {
+  const rng = createRng(game.rng);
+  const picked = items[rng.int(items.length)];
+  game.rng = rng.state;
+  return picked;
+}
+
 export function hasEnoughCards(pool: CardPool, playerCount: number, settings: Settings): boolean {
   return pool.prompts.length > 0 && pool.responses.length >= playerCount * settings.handSize;
 }

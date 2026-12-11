@@ -1,5 +1,6 @@
-import type { PackSummary } from '@balgarshtina/protocol';
+import type { FirstJudge, PackSummary } from '@balgarshtina/protocol';
 import { type FormEvent, useState } from 'react';
+import { FirstJudgePicker } from '@/components/FirstJudgePicker';
 import { checkNickname, NicknameField } from '@/components/NicknameField';
 import { NsfwToggle, PackPicker } from '@/components/PackPicker';
 import { CenteredScreen, Spinner } from '@/components/Screen';
@@ -18,6 +19,7 @@ function CreateForm({ packs }: { packs: PackSummary[] }) {
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [packIds, setPackIds] = useState(() => defaultPackIds(packs));
   const [nsfw, setNsfw] = useState(false);
+  const [firstJudge, setFirstJudge] = useState<FirstJudge>({ kind: 'host' });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -39,7 +41,7 @@ function CreateForm({ packs }: { packs: PackSummary[] }) {
       localStore.saveSession(room.code, {
         playerId: room.playerId,
         playerToken: room.playerToken,
-        pendingSettings: { packIds: chosenPackIds, nsfw },
+        pendingSettings: { packIds: chosenPackIds, nsfw, firstJudge },
       });
       navigate(roomPath(room.code), { replace: true });
     } catch (error) {
@@ -58,6 +60,15 @@ function CreateForm({ packs }: { packs: PackSummary[] }) {
           setNickname(value);
           setNicknameError(null);
         }}
+      />
+
+      <FirstJudgePicker
+        value={firstJudge}
+        options={[
+          { value: 'host', label: 'Аз' },
+          { value: 'random', label: 'Случаен играч' },
+        ]}
+        onChange={setFirstJudge}
       />
 
       <section className="flex flex-col gap-3">

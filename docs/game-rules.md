@@ -85,9 +85,9 @@ Validation is always: right phase, right role, the player is in this round, the 
 
 ### Settings and start
 
-- `updateSettings` checks only that `maxPlayers` is not below the current player count (`INVALID_SETTINGS`). Field ranges are checked by the zod schema at the gateway, not again in `game-core`.
+- `updateSettings` checks only that `maxPlayers` is not below the current player count and that a `firstJudge` player is in the room (`INVALID_SETTINGS`). Field ranges are checked by the zod schema at the gateway, not again in `game-core`.
 - `startGame` needs at least `MIN_PLAYERS` (3) players, offline ones included. The pool needs at least one prompt and `players × handSize` responses (`NOT_ENOUGH_CARDS`); extra draws aren't counted. Pool card ids are assumed unique.
-- The first judge is seat 0 (the host). After that the judge is the next higher seat after the last judge, wrapping around, so leaving and joining don't break the rotation.
+- The first judge comes from `settings.firstJudge`: `{ kind: 'host' }` (the default: whoever is host at the start), `{ kind: 'random' }` (drawn from the game's seed at `startGame`) or `{ kind: 'player', playerId }`, which the host picks in the lobby. If that player leaves the lobby, the setting goes back to `host`. After that the judge is the next higher seat after the last judge, wrapping around, so leaving and joining don't break the rotation.
 
 ### Hands
 

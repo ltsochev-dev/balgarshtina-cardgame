@@ -1,4 +1,4 @@
-import type { GameState } from '@balgarshtina/game-core';
+import { copySettings, type GameState } from '@balgarshtina/game-core';
 import type { RoomCode } from '@balgarshtina/protocol';
 import type { FinishedGame, FinishedGamePlayer } from './ports';
 
@@ -33,7 +33,7 @@ export function finishedGame(
   return {
     roomCode,
     locale: game.settings.locale,
-    settings: { ...game.settings, packIds: [...game.settings.packIds] },
+    settings: copySettings(game.settings),
     endReason: gameOver.reason,
     startedAt: log.startedAt,
     endedAt,

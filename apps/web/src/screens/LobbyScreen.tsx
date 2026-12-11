@@ -5,6 +5,7 @@ import {
   type Settings,
 } from '@balgarshtina/protocol';
 import { Minus, Plus } from 'lucide-react';
+import { FirstJudgePicker } from '@/components/FirstJudgePicker';
 import { InvitePanel } from '@/components/Invite';
 import { NsfwToggle, PackPicker } from '@/components/PackPicker';
 import { PlayersList } from '@/components/PlayersList';
@@ -13,6 +14,7 @@ import { Spinner } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { sendAction } from '@/game/store';
 import { usePacks } from '@/hooks/use-packs';
+import { firstJudgeLabel, firstJudgeOptions } from '@/lib/first-judge';
 import { errorMessage, plural } from '@/lib/messages';
 import { effectivePackIds, usablePackIds } from '@/lib/packs';
 import { me } from '@/lib/players';
@@ -80,12 +82,24 @@ function SelectedPacks({ packs, packIds }: { packs: PackSummary[]; packIds: stri
 
 function SettingsPanel({ view, amHost }: { view: PlayerView; amHost: boolean }) {
   const packsState = usePacks(view.settings.locale);
-  const { nsfw, scoreLimit } = view.settings;
+  const { nsfw, scoreLimit, firstJudge } = view.settings;
 
   return (
     <section className="flex flex-col gap-3">
       <h2 className="m-0 text-xs font-bold tracking-widest text-muted">НАСТРОЙКИ</h2>
       <ScoreLimit value={scoreLimit} editable={amHost} />
+      {amHost ? (
+        <FirstJudgePicker
+          value={firstJudge}
+          options={firstJudgeOptions(view.players)}
+          onChange={(next) => updateSettings({ firstJudge: next })}
+        />
+      ) : (
+        <div className="rounded-2xl border border-border px-4 py-3 text-sm text-muted">
+          Първи съдия:{' '}
+          <strong className="text-foreground">{firstJudgeLabel(firstJudge, view.players)}</strong>
+        </div>
+      )}
       {amHost ? (
         <NsfwToggle
           checked={nsfw}

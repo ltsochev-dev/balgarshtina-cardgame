@@ -10,9 +10,9 @@ import type {
 } from '@balgarshtina/protocol';
 import { MIN_PLAYERS } from '@balgarshtina/protocol/constants';
 import { drawCards, hasEnoughCards, loadDecks, refreshDecks } from './decks';
-import { emptyGameLog, resetToLobby } from './game';
+import { copySettings, emptyGameLog, resetToLobby } from './game';
 import { isMidGame, removePlayer } from './membership';
-import { findPlayer, normalizeNickname } from './players';
+import { findPlayer, firstJudge, normalizeNickname } from './players';
 import {
   advanceIfAllSubmitted,
   clearRound,
@@ -90,7 +90,10 @@ export function updateSettings(turn: Turn, patch: SettingsPatch): Outcome {
   ) as Partial<Settings>;
   const next: Settings = { ...game.settings, ...defined };
   if (next.maxPlayers < game.players.length) return 'INVALID_SETTINGS';
-  game.settings = { ...next, packIds: [...next.packIds] };
+  if (next.firstJudge.kind === 'player' && !findPlayer(game, next.firstJudge.playerId)) {
+    return 'INVALID_SETTINGS';
+  }
+  game.settings = copySettings(next);
   return undefined;
 }
 
@@ -105,7 +108,7 @@ export function startGame(turn: Turn, pool: CardPool, seed: number, startedAt: n
   game.log = emptyGameLog(startedAt);
   loadDecks(game, pool);
   events.push({ type: 'gameStarted' });
-  startRound(game, events);
+  startRound(game, events, firstJudge(game));
   return undefined;
 }
 

@@ -1,4 +1,5 @@
 import type { PlayerId } from '@balgarshtina/protocol';
+import { pickSeeded } from './decks';
 import type { GameState, PlayerState } from './types';
 
 export function findPlayer(game: GameState, playerId: PlayerId): PlayerState | undefined {
@@ -9,6 +10,13 @@ export function nextJudge(game: GameState): PlayerState | undefined {
   const last = game.lastJudgeSeat;
   if (last === null) return game.players[0];
   return game.players.find((player) => player.seat > last) ?? game.players[0];
+}
+
+export function firstJudge(game: GameState): PlayerState | undefined {
+  const choice = game.settings.firstJudge;
+  if (choice.kind === 'random') return pickSeeded(game, game.players);
+  const chosenId = choice.kind === 'player' ? choice.playerId : game.hostId;
+  return (chosenId !== null && findPlayer(game, chosenId)) || game.players[0];
 }
 
 export function nextHost(game: GameState): PlayerId | null {

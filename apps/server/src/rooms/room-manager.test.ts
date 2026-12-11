@@ -184,6 +184,28 @@ describe('RoomManager', () => {
     expect(state.view.players[0]?.online).toBe(true);
   });
 
+  it('gives settings missing from an older snapshot their defaults', async () => {
+    const first = harness();
+    const { code } = first.manager.create({ nickname: 'Иван', locale: 'bg' });
+    await first.manager.shutdown();
+    const saved = first.store.snapshots.get(code);
+    if (!saved) throw new Error('No snapshot');
+    const { firstJudge: _, ...olderSettings } = saved.game.settings;
+    first.store.snapshots.set(code, {
+      ...saved,
+      game: { ...saved.game, settings: olderSettings as typeof saved.game.settings },
+    });
+
+    const second = new RoomManager({
+      store: first.store,
+      history: first.history,
+      cards: first.cards,
+      log: first.log,
+    });
+    await second.restore();
+    expect(second.get(code)?.snapshot().game.settings.firstJudge).toEqual({ kind: 'host' });
+  });
+
   it('waits for pending saves on shutdown', async () => {
     const store = new GatedSnapshotStore();
     const { manager } = harness({ store });
